@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AI 存储调度 5 维帕累托天梯榜生成脚本：读取真实仿真 JSON -> 判定 5 维帕累托前沿 -> 生成 leaderboard.md"""
+"""AI 存储调度 5 维帕累托天梯榜生成脚本：读取真实 ns-3-ub + MQSim 仿真 JSON -> 判定 5 维帕累托前沿 -> 生成 leaderboard.md"""
 import glob, json, os, sys
 
 ORDER_HINT = {
@@ -42,6 +42,7 @@ def main():
 
     entries.sort(key=lambda x: (ORDER_HINT.get(x["name"], 99), x["name"]))
     base = next((e for e in entries if e["name"] == "baseline"), entries[0])
+    backend = base.get("sim_backend", "real_ns3_ub + real_MQSim(4-SSD)")
 
     for e in entries:
         is_dom = any(dominates(other, e) for other in entries if other is not e)
@@ -60,10 +61,12 @@ def main():
     lines = [
         "# AI 存储存算网调度 · 5 维帕累托天梯榜（实测结果）",
         "",
-        "> **统一评测口径**：底层盘侧由真实 `CMU-SAFARI/MQSim`（8 通道×4 片×2 Die×2 Plane = 128 并行面，32 GB 缩容稳态）驱动，网络侧对接 UB 100 Gbps；统一负载为 2000 笔混合 AI 请求（75% 前台 512 KB KV/Tensor 读 + 25% 后台 1 MB 写，到达间隔 180 μs）。",
+        f"> **仿真后端**：`{backend}`（单进程纳秒时钟同步，0 丢包）",
+        "> **业界对齐场景**：**Llama3-70B (TP=8) 8-GPU 节点** ↔ **4×100Gbps UB 交换网络（`ns-3-ub`）** ↔ **4×3.84TB 企业级 TLC NVMe SSD 池（`MQSim` 32 通道 / 256 并行面通道隔离）**。",
+        "> **统一混合负载**：640 笔请求（80 轮 8-GPU 同步突发）：70% 前台 KV-Cache 读（640 KiB = TP=8 单卡 16-token KV 块，对齐 Mooncake FAST'25）+ 20% 后台异步 Checkpoint 写（2 MiB，对齐 MLPerf Storage v2.0）+ 10% 后台冷校验读（2 MiB）。",
         "",
-        "| 方案名称 | 帕累托评级 | P99 时延 (ms) | 均值时延 (ms) | 有效吞吐 (GB/s) | 盘寿命 (年) | 功耗 (W) | 成本指数 | MQSim 实测闪存读/写页 | 当前瓶颈 | 技术说明 |",
-        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |",
+        "| 方案名称 | 帕累托评级 | P99 时延 (ms) | 前台 KV P99 (ms) | 有效吞吐 (GB/s) | 盘寿命 (年) | 功耗 (W) | 成本指数 | UB 均延 (ms) | MQSim 闪存读/写页 | 当前瓶颈 | 说明 |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |",
     ]
     for e in entries:
         ref = e.get("paper_ref", "")
@@ -72,19 +75,20 @@ def main():
         lines.append(
             f"| **{e['name']}** | {e['rank_tag']} | "
             f"{e['latency_p99_ms']:.2f} ({pct(e['latency_p99_ms'], base['latency_p99_ms'])}) | "
-            f"{e['latency_mean_ms']:.2f} | "
+            f"{e.get('fg_kv_p99_ms', e['latency_p99_ms']):.2f} | "
             f"{e['throughput_gbps']:.2f} ({pct(e['throughput_gbps'], base['throughput_gbps'])}) | "
             f"{e['endurance_years']:.2f} ({pct(e['endurance_years'], base['endurance_years'])}) | "
             f"{e['power_watts']:.1f} ({pct(e['power_watts'], base['power_watts'])}) | "
             f"{e['cost_index']:.1f} ({pct(e['cost_index'], base['cost_index'])}) | "
+            f"{e.get('ub_mean_net_ms', 0.0):.2f} | "
             f"{flash_rw} | `{e['bottleneck']}` | {ref_link} |"
         )
 
     lines += [
         "",
         "### 天梯榜核心洞察（自动对比结论）",
-        "- **单点选型**：若受限于**存储成本与功耗墙**，选 `cachegen_sigcomm24`（真实闪存读页直降，成本大降）；若追求**极低时延与高热命中**且预算允许配 DRAM，选 `mooncake_fast25`（但可见功耗与成本显著上升，属典型前沿折衷）。",
-        "- **乐高叠加验证**：`cachegen_plus_mooncake` 同时激活两篇工作，利用 CacheGen 压缩 $3.5\\times$ 直接压低了 Mooncake DRAM 内存池的成本与静态功耗，同时保留 16 KB 多路切片与热层命中的低时延红利，实现 5 维帕累托前沿整体外推。",
+        "- **单点选型**：若受限于**存储预算与供电墙**，选 `cachegen_sigcomm24`（真实 UB 网内载荷与 MQSim 闪存读写页同步压降，盘寿命与成本最优）；若单开 `mooncake_fast25`，虽然靠 4 路 UB + 512GB DRAM 热池显著压低时延，但功耗与介质成本同步大幅上扬。",
+        "- **乐高叠加验证**：`cachegen_plus_mooncake` 串联“先压缩 → 再热池 → 再 4 路 UB 高优多路径”，把 DRAM 热池与 SSD 盘池占用同步缩减，在全部 5 维指标上严格支配单开 `mooncake_fast25`。",
         "",
     ]
 

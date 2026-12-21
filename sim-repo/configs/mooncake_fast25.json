@@ -1,9 +1,17 @@
 {
   "name": "mooncake_fast25",
   "paper_ref": "papers/02_mooncake_fast25.md",
-  "num_requests": 2000,
-  "arrival_step_us": 180.0,
+  "scenario": "Llama3-70B_8GPU_4SSD_4x100G_UB",
+  "ub_topo_dir": "configs/ub_topo_4rail",
+  "num_requests": 640,
+  "gpu_count": 8,
+  "burst_interval_us": 480.0,
+  "arrival_step_us": 15.0,
+  "kv_read_bytes": 655360,
+  "ckpt_write_bytes": 2097152,
+  "compute_mask_us": 2500.0,
   "num_ub_paths": 4,
+  "num_ssds": 4,
   "enable_multipath": true,
   "chunk_bytes": 16384,
   "enable_priority": true,
@@ -12,6 +20,6 @@
   "enable_mooncake_pool": true,
   "dram_hit_ratio": 0.55,
   "dram_access_us": 2.0,
-  "dram_static_power_w": 38.0,
-  "dram_cost_add": 42.0
+  "dram_static_power_w": 140.0,
+  "dram_cost_add": 55.0
 }
