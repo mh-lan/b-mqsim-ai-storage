@@ -15,7 +15,12 @@
 2. **用 5 维帕累托天梯榜打破“单点盲区”**：以已入榜的两篇顶会工作实测为例——单开 `Mooncake`（FAST'25）虽把 P99 降了 76%，但功耗飙升 +191%、成本大涨 +42%；单开 `CacheGen`（SIGCOMM'24）成本大降 67%，但时延降幅有限；当两者在乐高框架下叠加为 `CacheGen + Mooncake` 时，天梯榜立即定量证明**双融合方案在全部 5 个维度上严格碾压单开 Mooncake**（P99 再降 54%、成本直降 66%、功耗反降 24%）；
 3. **人机协同提效**：人类聚焦技术原理拆解（1 篇论文 = 1 份独立说明卡）与冲突裁决；繁重的组合实验、消融对比与刷新榜单交由自动化脚本/Agent 几秒钟跑完。
 
-> **团队交流 / 领导汇报直接打开离线交互页**：[spec/leadership_briefing.html](spec/leadership_briefing.html)（100% 单文件离线自包含，零外链 CDN，已完全同步最新真实 `MQSim` 实测天梯榜与交互图表，拉取到内网浏览器直接双击打开）。
+> **团队交流 / 领导汇报直接打开离线评审页**：[spec/leadership_briefing.html](spec/leadership_briefing.html)（工程评审白皮书风格、100% 单文件离线可用，内含全链路架构图、代码归属与仿真/公式边界标注、Baseline 参数图及 CacheGen / Mooncake / 双融合逐方案改动流程图）。
+
+### 关于 `MQSim` 与 `ns-3-ub` 的接入边界说明
+- 为保持仓库轻量化，`.gitignore` 排除了约 150 MB 的第三方源码目录 `sim-repo/third_party/`，由 `sim-repo/scripts/fetch_deps.sh` 自动拉取（无外网环境可手动将 `MQSim` 与 `ns-3-ub` 拷贝至 `sim-repo/third_party/`）；
+- **盘侧 `MQSim` 已 100% 真实编译并链接实跑**：`run_all.sh` 直接链接真实 `libmqsim.a`（仅对 `Engine.h/.cpp` 打 25 行步进补丁，FTL/TSU/NAND 零改动），下表闪存读写页数为真实 MQSim 产出；
+- **网络侧 `ns-3-ub` 已基于真实 `UbApp` API 写好单进程联编入口**（`ns3_ub_integration/ub-mqsim-example.cc`）：在带 CMake 的环境与 `ns-3-ub` 联编即启用真实 5 层 UB 包级协议；在无 CMake 环境直接运行 `run_all.sh` 时，网络侧暂由轻量多路径适配层 `src/ub_net_adapter.h` 替跑，便于快速验证盘侧与插件逻辑。
 
 ---
 
