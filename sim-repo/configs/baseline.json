@@ -1,11 +1,13 @@
 {
   "name": "baseline",
+  "paper_ref": "configs/baseline.json",
   "num_requests": 2000,
+  "arrival_step_us": 180.0,
   "num_ub_paths": 4,
-  "num_disks": 4,
   "enable_multipath": false,
+  "chunk_bytes": 65536,
   "enable_priority": false,
-  "enable_stagger_gc": false,
-  "enable_slc_bypass": false,
-  "enable_compression": false
+  "enable_preempt_gc": false,
+  "enable_cachegen": false,
+  "enable_mooncake_pool": false
 }

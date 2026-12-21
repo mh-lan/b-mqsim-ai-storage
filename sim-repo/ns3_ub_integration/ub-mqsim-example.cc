@@ -22,8 +22,8 @@ namespace {
 class UbMqsimCoRunner {
 public:
     UbMqsimCoRunner(Ptr<UbApp> client_app, Ptr<UbApp> storage_app, const SimConfig& cfg)
-        : client_app_(client_app), storage_app_(storage_app), cfg_(cfg), comp_(cfg) {
-        mqsim_.Init(cfg.enable_priority, cfg.enable_stagger_gc, 128); // 32GB 缩容盘
+        : client_app_(client_app), storage_app_(storage_app), cfg_(cfg), cachegen_(cfg), mooncake_(cfg) {
+        mqsim_.Init(cfg.enable_priority, cfg.enable_preempt_gc, 128); // 32GB 缩容盘
         mqsim_.SetDoneCallback([this](uint64_t req_id, uint64_t /*arr_ns*/, uint64_t done_ns) {
             OnDiskDone(req_id, done_ns);
         });
@@ -45,12 +45,20 @@ public:
     // 计算侧发起一次存储请求
     void IssueRequest(Request req) {
         uint64_t now_ns = Simulator::Now().GetNanoSeconds();
-        comp_.apply(req, now_ns / 1000.0);
+        cachegen_.apply(req, now_ns / 1000.0, 0.0);
         inflight_[req.id] = req;
+
+        double dram_lat_us = 0.0;
+        if (mooncake_.try_hit_dram(req, dram_lat_us)) {
+            // 命中 Mooncake DRAM/UB 热内存池，跳过 MQSim 直接由 UB 回传
+            Simulator::Schedule(MicroSeconds(static_cast<uint64_t>(dram_lat_us)),
+                                &UbMqsimCoRunner::OnDiskDone, this, req.id, now_ns);
+            return;
+        }
 
         if (req.op == OpType::READ) {
             // 读请求：先查 MQSim 介质，盘完成后由 OnDiskDone 触发 UB 回传数据
-            mqsim_.SubmitIO(req.id, true, req.priority, req.id * 512, req.payload_bytes, now_ns);
+            mqsim_.SubmitIO(req.id, true, req.priority, req.id * 2048, req.payload_bytes, now_ns);
             ScheduleNextMqsimSync();
         } else {
             // 写请求：先经 ns-3-ub URMA_WRITE 发往存储节点，到达后再写 MQSim
@@ -109,7 +117,8 @@ private:
     Ptr<UbApp> client_app_;
     Ptr<UbApp> storage_app_;
     SimConfig cfg_;
-    CompressionPlugin comp_;
+    CacheGenPlugin cachegen_;
+    MooncakePoolPlugin mooncake_;
     MqsimBridge mqsim_;
     std::unordered_map<uint64_t, Request> inflight_;
 };

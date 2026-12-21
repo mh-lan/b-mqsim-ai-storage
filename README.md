@@ -1,58 +1,78 @@
 # AI 存储存算网联合仿真与帕累托天梯榜（`ns-3-ub` + `MQSim`）
 
-本仓库由**两个独立顶层目录**构成，保持最小必要文件数，去除了所有非必要术语与冗余封装：
+面向 AI 大模型训练与推理存储场景的**极简插件式联合仿真初始化仓库与 5 维帕累托天梯榜**，结合：
+- **网络协议底座**：[`open-usim/ns-3-ub`](https://gitcode.com/open-usim/ns-3-ub)（UnifiedBus 5 层协议栈、多路径与包喷洒）
+- **盘侧介质引擎**：[`CMU-SAFARI/MQSim`](https://github.com/CMU-SAFARI/MQSim)（真实 NVMe 多队列、通道并行、FTL、优先级乱序与 GC）
+
+> **桌面机实测可行性**：采用单进程库级嵌入 + MQSim 盘容量等比缩容（保留 8 通道×4 片×2 Die×2 Plane = 128 并行面、32 GB 缩容稳态），实测峰值内存仅 **145 MB**、单轮 2000 笔请求仿真仅 **0.17 s CPU 时间**，可在普通高频桌面 CPU + 32 GB 内存环境下流畅运行。
+
+---
+
+## 一、仓库结构（严格双目录：规范文档 + 可运行代码仓）
 
 ```text
-ub-mqsim-ai-storage/
-├── spec/                           # 【规范与天梯榜规则】细化执行规范、可行性评估与技术接入指南
-│   ├── DESIGN_AND_LEADERBOARD.md   # 核心流程、5指标定义、32G桌面机实测评估、帕累托天梯榜规则、相关研究清单
-│   └── ADD_NEW_TECH.md             # 新论文/新技术接入规范（什么进包级仿真，什么走公式估算）
-└── sim-repo/                       # 【可运行初始化代码仓】结合 open-usim/ns-3-ub 与 CMU-SAFARI/MQSim
-    ├── CMakeLists.txt              # CMake 构建（编译真实 MQSim 静态库 + 隔离桥接层 + 仿真入口）
-    ├── patches/
-    │   └── mqsim_step_engine.patch # 对 MQSim Engine.h/cpp 的 25 行最小步进补丁
+b-mqsim-ai-storage/
+├── README.md                                  # 项目总览、实测天梯榜与一键复现指引
+├── spec/                                      # 【目录 1：细化执行规范、天梯榜规则与汇报页】
+│   ├── DESIGN_AND_LEADERBOARD.md              # 32G桌面机实测评估、5指标口径、天梯榜规则与30篇研究排序
+│   ├── ADD_NEW_TECH.md                        # 新论文/新技术接入规范（包级仿真 vs 公式估算折衷准则）
+│   └── leadership_briefing.html               # 100% 离线自包含交互式汇报页（内网浏览器直开）
+└── sim-repo/                                  # 【目录 2：精简可运行的初始化仿真代码仓】
+    ├── CMakeLists.txt                         # 编译真实 MQSim 静态库 + 宏观隔离桥接层
+    ├── patches/mqsim_step_engine.patch        # 对 MQSim Engine 的 25 行最小纳秒步进补丁
     ├── src/
-    │   ├── types.h                 # 请求、配置与 5 维指标数据结构
-    │   ├── mqsim_bridge.h/.cpp     # 真实 MQSim 桥接层（隔离 #define Simulator 宏冲突）
-    │   ├── ub_net_adapter.h        # 无 CMake 环境下的轻量 UB 多路径适配层
-    │   ├── plugins.h               # 最小示例插件（压缩）
-    │   ├── metrics.h               # 5 维指标（时延/吞吐/寿命/功耗/成本）计算
-    │   └── main.cpp                # 独立可运行主程序（直接链接真实 libmqsim.a）
-    ├── ns3_ub_integration/
-    │   └── ub-mqsim-example.cc     # 基于真实 UbApp / RuntimeTask / WqeTaskCompletesNotify 的 ns-3-ub 联合入口
-    ├── configs/                    # 基线、CPU软压、硬件卸载压缩、多路径优先级示例配置
-    ├── papers/
-    │   └── adaptive_compression.md # 示范：1 项新技术对应 1 个清晰文件
+    │   ├── types.h                            # 请求、配置与 5 维指标数据结构
+    │   ├── mqsim_bridge.h / .cpp              # 真实 MQSim 桥接层（隔离 #define Simulator 宏冲突）
+    │   ├── ub_net_adapter.h                   # 无 CMake 环境下的轻量 UB 多路径适配层
+    │   ├── plugins.h                          # 标杆插件：CacheGen (SIGCOMM'24) + Mooncake (FAST'25)
+    │   ├── metrics.h                          # 5 维指标（时延/吞吐/寿命/功耗/成本）统一记账
+    │   └── main.cpp                           # 独立可运行主程序（直接链接真实 libmqsim.a）
+    ├── ns3_ub_integration/ub-mqsim-example.cc # 基于真实 UbApp / RuntimeTask 的 ns-3-ub 单进程联合入口
+    ├── configs/                               # 4 组天梯榜范例 JSON 配置
+    ├── papers/                                # 1 项技术 = 1 个详尽说明文档（含论文/思想/改动/数值/对比）
+    │   ├── 01_cachegen_sigcomm24.md
+    │   ├── 02_mooncake_fast25.md
+    │   └── 03_cachegen_plus_mooncake.md
+    ├── results/leaderboard.md                 # 自动生成的实测 5 维帕累托天梯榜
     └── scripts/
-        ├── fetch_deps.sh           # 一键拉取 ns-3-ub 与 MQSim、打补丁并构建 libmqsim.a
-        └── update_leaderboard.py   # 读取仿真 JSON，自动计算 5 维帕累托前沿并生成天梯榜
+        ├── fetch_deps.sh                      # 自动拉取 ns-3-ub & MQSim、打补丁并编译 libmqsim.a
+        ├── run_all.sh                         # 一键编译、跑完所有配置并刷新天梯榜
+        └── update_leaderboard.py              # 5 维帕累托非支配判定与榜单生成脚本
 ```
 
-## 快速运行（无需 CMake，直接链接真实 MQSim 跑通闭环）
+---
 
+## 二、天梯榜实测范例（真实 `MQSim` 驱动，一键可复现）
+
+以下结果为 `bash sim-repo/scripts/run_all.sh` 在真实 `CMU-SAFARI/MQSim`（128 并行面 TLC 盘）+ UB 100 Gbps 混合 AI 负载（2000 笔请求：75% 前台 512 KB 读 + 25% 后台 1 MB 写）上的**真实跑榜快照**（完整版本见 [sim-repo/results/leaderboard.md](sim-repo/results/leaderboard.md)）：
+
+| 方案名称 | 帕累托评级 | P99 时延 (ms) | 均值时延 (ms) | 有效吞吐 (GB/s) | 盘寿命 (年) | 功耗 (W) | 成本指数 | MQSim 实测闪存读/写页 | 技术说明 |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **baseline** | 基线锚点 | 565.31 (+0%) | 95.66 | 1.40 (+0%) | 1.82 (+0%) | 26.2 (+0%) | 100.0 (+0%) | 96,000 / 34,143 | [基线配置](sim-repo/configs/baseline.json) |
+| **cachegen_sigcomm24** | 前沿折衷（按约束选） | 375.67 (-34%) | 54.33 | 1.76 (+26%) | 6.48 (+256%) | 32.2 (+23%) | 33.0 (-67%) | 27,000 / 18,000 | [论文与改动说明](sim-repo/papers/01_cachegen_sigcomm24.md) |
+| **mooncake_fast25** | 被支配（淘汰） | 135.55 (-76%) | 13.34 | 2.64 (+89%) | 3.03 (+66%) | 76.3 (+191%) | 142.0 (+42%) | 43,264 / 19,232 | [论文与改动说明](sim-repo/papers/02_mooncake_fast25.md) |
+| **cachegen_plus_mooncake** | 前沿折衷（按约束选） | **61.75 (-89%)** | **4.47** | **3.10 (+121%)** | **10.80 (+493%)** | 57.7 (+120%) | 47.7 (-52%) | **12,168 / 10,800** | [双技术融合说明](sim-repo/papers/03_cachegen_plus_mooncake.md) |
+
+- **关键发现**：单开 `mooncake_fast25` 虽然大幅砍低时延，但因未压缩 KV 占用大容量 DRAM 池导致功耗（76.3 W）与成本（142.0）暴涨；在乐高框架下叠加 `cachegen_sigcomm24` 后，DRAM 与 SSD 占用同步缩减 $3.5\times$，`cachegen_plus_mooncake` 在**全部 5 维指标上严格支配单开 Mooncake**，并与单开 CacheGen 共同构成新的帕累托前沿。
+
+---
+
+## 三、快速上手与内网联编
+
+### 1. 一键复现天梯榜（无需 CMake，只需 `clang++`/`g++` 和 `python3`）
 ```bash
-cd sim-repo
-# 1. 拉取依赖并生成真实 libmqsim.a（如 third_party 已存在可跳过克隆）
-bash scripts/fetch_deps.sh
-
-# 2. 编译并跑 4 组示例配置
-MQ="third_party/MQSim/src"
-clang++ -std=c++17 -O2 -Isrc -I$MQ -I$MQ/exec -I$MQ/host -I$MQ/nvm_chip \
-  -I$MQ/nvm_chip/flash_memory -I$MQ/sim -I$MQ/ssd -I$MQ/utils \
-  -c src/mqsim_bridge.cpp -o /tmp/mqsim_bridge.o
-clang++ -std=c++17 -O2 -Isrc -c src/main.cpp -o /tmp/main.o
-clang++ -std=c++17 -O2 /tmp/main.o /tmp/mqsim_bridge.o third_party/MQSim/build/libmqsim.a -o ai_storage_sim
-
-mkdir -p results
-./ai_storage_sim configs/baseline.json results/baseline.json
-./ai_storage_sim configs/compression_cpu.json results/compression_cpu.json
-./ai_storage_sim configs/compression_hw.json results/compression_hw.json
-./ai_storage_sim configs/multipath_prio_gc.json results/multipath_prio_gc.json
-
-# 3. 生成 5 维帕累托天梯榜
-python3 scripts/update_leaderboard.py results results/leaderboard.md
+git clone https://github.com/mh-lan/b-mqsim-ai-storage.git
+cd b-mqsim-ai-storage/sim-repo
+bash scripts/run_all.sh
 ```
+> 若拉取至无外网的内网环境，只需将 `MQSim` 与 `ns-3-ub` 源码拷贝至 `sim-repo/third_party/` 下后直接运行 `bash scripts/run_all.sh`。
 
-## 与完整 `open-usim/ns-3-ub` 联合编译（需要 CMake >= 3.16）
+### 2. 对接完整 `open-usim/ns-3-ub` 编译（需要 CMake >= 3.16）
+1. 运行 `bash sim-repo/scripts/fetch_deps.sh` 生成 `third_party/MQSim/build/libmqsim.a`；
+2. 将 `sim-repo/ns3_ub_integration/ub-mqsim-example.cc` 放入 `third_party/ns-3-ub/scratch/` 并在其 `CMakeLists.txt` 中链接 `mqsim_bridge` 与 `libmqsim.a`；
+3. 在 `third_party/ns-3-ub/` 执行 `./ns3 configure && ./ns3 build` 即可运行单进程 `ns-3-ub + MQSim` 全包级联合仿真。
 
-在内网 Linux/开发机上，将 `sim-repo/ns3_ub_integration/ub-mqsim-example.cc` 放入 `third_party/ns-3-ub/scratch/`，并在其 `CMakeLists.txt` 中链接 `mqsim_bridge` 与 `libmqsim.a`，即可用 `./ns3 configure && ./ns3 build` 编译出单进程 `ns-3-ub + MQSim` 联合可执行文件。
+### 3. 查阅离线汇报页与执行规范
+- 领导汇报 / 小组交流演示页（离线直开）：[spec/leadership_briefing.html](spec/leadership_briefing.html)
+- 平台规范、32G 可行性实测与 30 篇相关研究排序：[spec/DESIGN_AND_LEADERBOARD.md](spec/DESIGN_AND_LEADERBOARD.md)
+- 新论文/新技术接入规范：[spec/ADD_NEW_TECH.md](spec/ADD_NEW_TECH.md)

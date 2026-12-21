@@ -153,13 +153,14 @@ struct MqsimBridge::Impl {
     uint64_t host_write_bytes = 0;
 
     ~Impl() {
+        // MQSim 上游 SSD_Device::~SSD_Device 存在多处静态单例与裸指针析构次序缺陷，
+        // 这里仅重置事件引擎状态并释放本桥接层自有对象，避免退出阶段触发上游析构崩溃。
         Simulator->Reset();
         delete high_flow;
         delete low_flow;
         delete pcie_sw;
         delete pcie_rc;
         delete pcie_link;
-        delete ssd;
         for (auto* d : flow_defs) delete d;
     }
 };

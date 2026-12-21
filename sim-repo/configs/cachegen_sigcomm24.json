@@ -1,0 +1,20 @@
+{
+  "name": "cachegen_sigcomm24",
+  "paper_ref": "papers/01_cachegen_sigcomm24.md",
+  "num_requests": 2000,
+  "arrival_step_us": 180.0,
+  "num_ub_paths": 4,
+  "enable_multipath": false,
+  "chunk_bytes": 65536,
+  "enable_priority": false,
+  "enable_preempt_gc": false,
+  "enable_cachegen": true,
+  "cachegen_ratio": 0.28,
+  "cachegen_high_ratio": 0.22,
+  "cachegen_gbps": 60.0,
+  "cachegen_high_gbps": 35.0,
+  "cachegen_pj_per_byte": 90.0,
+  "cachegen_congestion_us": 120.0,
+  "cachegen_hw_cost_add": 5.0,
+  "enable_mooncake_pool": false
+}

@@ -1,0 +1,17 @@
+{
+  "name": "mooncake_fast25",
+  "paper_ref": "papers/02_mooncake_fast25.md",
+  "num_requests": 2000,
+  "arrival_step_us": 180.0,
+  "num_ub_paths": 4,
+  "enable_multipath": true,
+  "chunk_bytes": 16384,
+  "enable_priority": true,
+  "enable_preempt_gc": true,
+  "enable_cachegen": false,
+  "enable_mooncake_pool": true,
+  "dram_hit_ratio": 0.55,
+  "dram_access_us": 2.0,
+  "dram_static_power_w": 38.0,
+  "dram_cost_add": 42.0
+}
