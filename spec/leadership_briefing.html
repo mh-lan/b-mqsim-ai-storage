@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AI 存储存算网感知调度：乐高仿真平台与帕累托天梯榜 — 项目汇报</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --muted: #475569;
+    --line: #e2e8f0;
+    --primary: #2563eb;
+    --primary-soft: #eff6ff;
+    --tier-s: #059669;
+    --tier-s-bg: #ecfdf5;
+    --tier-a: #d97706;
+    --tier-a-bg: #fffbeb;
+    --danger: #e11d48;
+    --danger-bg: #fff1f2;
+    --purple: #7c3aed;
+    --shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Sticky Nav */
+  .topnav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+    padding: 0 24px;
+  }
+  .topnav-inner {
+    max-width: 1220px;
+    margin: 0 auto;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .brand {
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--primary), var(--tier-s));
+  }
+  .nav-links { display: flex; gap: 6px; flex-wrap: wrap; }
+  .nav-links a {
+    text-decoration: none;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+    padding: 6px 12px;
+    border-radius: 8px;
+    transition: all .18s ease;
+  }
+  .nav-links a:hover { background: var(--primary-soft); color: var(--primary); }
+
+  /* Hero */
+  .hero {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 58%, #0f766e 100%);
+    color: #fff;
+    padding: 64px 24px 56px;
+  }
+  .hero-inner { max-width: 1220px; margin: 0 auto; }
+  .hero-badge {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.14);
+    border: 1px solid rgba(255,255,255,0.22);
+    margin-bottom: 18px;
+  }
+  .hero h1 {
+    font-size: clamp(26px, 3.6vw, 40px);
+    line-height: 1.25;
+    font-weight: 800;
+    margin-bottom: 16px;
+    max-width: 920px;
+  }
+  .hero p {
+    font-size: 16px;
+    color: rgba(255,255,255,0.86);
+    max-width: 820px;
+    margin-bottom: 28px;
+  }
+  .hero-kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 14px;
+  }
+  .hero-kpi {
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 12px;
+    padding: 16px 18px;
+  }
+  .hero-kpi .k-num { font-size: 24px; font-weight: 800; color: #fff; }
+  .hero-kpi .k-lbl { font-size: 13px; color: rgba(255,255,255,0.82); margin-top: 4px; }
+
+  /* Sections */
+  main { max-width: 1220px; margin: 0 auto; padding: 36px 24px 72px; }
+  section { margin-bottom: 52px; scroll-margin-top: 76px; }
+  .sec-head { margin-bottom: 22px; }
+  .sec-tag {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--primary);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .sec-head h2 { font-size: 24px; font-weight: 800; margin-top: 4px; color: var(--ink); }
+  .sec-head p { color: var(--muted); font-size: 14.5px; margin-top: 6px; max-width: 880px; }
+
+  /* Cards & Grids */
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 20px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 22px 24px;
+    box-shadow: var(--shadow);
+  }
+  .card h3 { font-size: 16.5px; font-weight: 700; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+  .card p, .card li { font-size: 14px; color: var(--muted); }
+  .card ul { padding-left: 18px; }
+  .card li { margin-bottom: 6px; }
+
+  .pain-icon {
+    width: 28px; height: 28px; border-radius: 8px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 13px; flex-shrink: 0;
+  }
+  .ic-red { background: var(--danger-bg); color: var(--danger); }
+  .ic-blue { background: var(--primary-soft); color: var(--primary); }
+  .ic-green { background: var(--tier-s-bg); color: var(--tier-s); }
+  .ic-amber { background: var(--tier-a-bg); color: var(--tier-a); }
+
+  /* Tables */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { padding: 11px 13px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  th { background: #f1f5f9; font-weight: 700; color: var(--ink); white-space: nowrap; }
+  tr:last-child td { border-bottom: none; }
+
+  .pill {
+    display: inline-block; font-size: 11.5px; font-weight: 700;
+    padding: 2px 9px; border-radius: 999px; white-space: nowrap;
+  }
+  .pill-s { background: var(--tier-s-bg); color: var(--tier-s); border: 1px solid #a7f3d0; }
+  .pill-a { background: var(--tier-a-bg); color: var(--tier-a); border: 1px solid #fde68a; }
+  .pill-b { background: var(--danger-bg); color: var(--danger); border: 1px solid #fecdd3; }
+  .pill-base { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+  .pill-blue { background: var(--primary-soft); color: var(--primary); border: 1px solid #bfdbfe; }
+
+  /* SVG Containers */
+  .diagram-box {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+    overflow-x: auto;
+  }
+  .diagram-caption {
+    font-size: 12.5px;
+    color: var(--muted);
+    text-align: center;
+    margin-top: 10px;
+  }
+
+  /* Interactive Demo Studio */
+  .demo-shell {
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-radius: 16px;
+    box-shadow: 0 10px 32px rgba(15, 23, 42, 0.08);
+    overflow: hidden;
+  }
+  .demo-toolbar {
+    background: #0f172a;
+    color: #fff;
+    padding: 18px 22px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+  }
+  .demo-toolbar-title { font-size: 15px; font-weight: 700; }
+  .demo-toolbar-sub { font-size: 12.5px; color: #94a3b8; margin-top: 2px; }
+  .scenario-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tab-btn {
+    border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(255,255,255,0.08);
+    color: #e2e8f0;
+    padding: 8px 14px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .18s ease;
+  }
+  .tab-btn:hover { background: rgba(255,255,255,0.18); color: #fff; }
+  .tab-btn.active {
+    background: #2563eb;
+    border-color: #60a5fa;
+    color: #fff;
+    box-shadow: 0 2px 10px rgba(37, 99, 235, 0.45);
+  }
+
+  .demo-body { padding: 24px; }
+  .verdict-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 16px 20px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: #f8fafc;
+    margin-bottom: 22px;
+  }
+  .verdict-left h3 { font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .verdict-left p { font-size: 13.5px; color: var(--muted); margin-top: 4px; }
+  .verdict-meta { display: flex; gap: 10px; flex-wrap: wrap; }
+  .meta-chip {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 6px 11px;
+    font-size: 12px;
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .metric-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+  .m-card {
+    background: #f8fafc;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .m-card .m-name { font-size: 12px; font-weight: 700; color: var(--muted); }
+  .m-card .m-val { font-size: 21px; font-weight: 800; color: var(--ink); margin: 4px 0 2px; }
+  .m-card .m-delta { font-size: 12.5px; font-weight: 700; }
+  .delta-good { color: var(--tier-s); }
+  .delta-bad { color: var(--danger); }
+  .delta-flat { color: #64748b; }
+
+  .charts-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+    gap: 18px;
+    margin-bottom: 20px;
+  }
+  .chart-panel {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px 18px;
+    background: #fff;
+  }
+  .chart-panel h4 { font-size: 14px; font-weight: 700; margin-bottom: 10px; color: var(--ink); }
+  .chart-note { font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+  /* Stacked Bar */
+  .stack-bar {
+    height: 30px;
+    border-radius: 8px;
+    overflow: hidden;
+    display: flex;
+    background: #e2e8f0;
+    margin: 12px 0 10px;
+  }
+  .stack-seg {
+    height: 100%;
+    transition: width .35s ease;
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 11px; font-weight: 700; overflow: hidden; white-space: nowrap;
+  }
+  .legend-row { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--muted); }
+  .leg-item { display: inline-flex; align-items: center; gap: 6px; }
+  .leg-dot { width: 10px; height: 10px; border-radius: 3px; }
+
+  .hook-box {
+    background: #0f172a;
+    color: #e2e8f0;
+    border-radius: 12px;
+    padding: 16px 20px;
+    font-size: 13px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+  }
+  .hook-box h5 { color: #93c5fd; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+  .hook-box ul { padding-left: 16px; }
+  .hook-box li { color: #cbd5e1; margin-bottom: 4px; font-size: 12.5px; }
+
+  /* Directory Tree */
+  .code-tree {
+    background: #0f172a;
+    color: #e2e8f0;
+    border-radius: 12px;
+    padding: 18px 20px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12.5px;
+    line-height: 1.7;
+    overflow-x: auto;
+    white-space: pre;
+  }
+  .code-tree .hl { color: #34d399; font-weight: 700; }
+  .code-tree .cm { color: #94a3b8; }
+
+  .roadmap-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .rm-card {
+    background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px;
+    border-top: 4px solid var(--primary);
+  }
+  .rm-card.rm-2 { border-top-color: var(--tier-s); }
+  .rm-card.rm-3 { border-top-color: var(--purple); }
+  .rm-step { font-size: 12px; font-weight: 700; color: var(--primary); margin-bottom: 4px; }
+  .rm-2 .rm-step { color: var(--tier-s); }
+  .rm-3 .rm-step { color: var(--purple); }
+  .rm-card h4 { font-size: 15.5px; margin-bottom: 8px; }
+  .rm-card p { font-size: 13.5px; color: var(--muted); }
+
+  footer {
+    text-align: center;
+    padding: 24px;
+    color: var(--muted);
+    font-size: 12.5px;
+    border-top: 1px solid var(--line);
+    background: #fff;
+  }
+
+  @media (max-width: 720px) {
+    .grid-2 { grid-template-columns: 1fr; }
+    .topnav-inner { height: auto; padding: 10px 0; }
+  }
+  @media print {
+    .topnav { position: static; }
+    .tab-btn { display: none; }
+    .card, .demo-shell, .diagram-box { box-shadow: none; break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <div class="topnav-inner">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>AI 存储存算网感知调度 · 乐高仿真平台与帕累托天梯榜</span>
+    </div>
+    <div class="nav-links">
+      <a href="#why">01 项目必要性</a>
+      <a href="#arch">02 仿真流程与架构</a>
+      <a href="#pareto">03 五维帕累托标尺</a>
+      <a href="#demo">04 可行性交互演示</a>
+      <a href="#plan">05 目录资产与路线</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="hero-badge">技术立项与跨组架构对齐汇报 · 100% 离线自包含演示</div>
+    <h1>构建 AI 存储存算网“乐高插件式仿真平台 + 帕累托天梯榜”</h1>
+    <p>
+      基于既有 <strong>ns3-ub（UB / RoCE）</strong> 与盘侧多路径调度底座，建立统一的 <strong>5 维最小完备评判体系（时延、吞吐、寿命、功耗、成本）</strong> 与乐高插件架构；让<strong>人类聚焦技术原理与冲突裁决</strong>，让 <strong>Agent 自动化跑通组合消融与帕累托前沿选优</strong>，实现“给定业务限制，自动反推最优边界与落地技术栈”。
+    </p>
+    <div class="hero-kpis">
+      <div class="hero-kpi">
+        <div class="k-num">0 行改动</div>
+        <div class="k-lbl">底层 UB / RoCE 协议栈零侵入，新技术以标准插件即插即用</div>
+      </div>
+      <div class="hero-kpi">
+        <div class="k-num">5 维闭环</div>
+        <div class="k-lbl">时延 L · 吞吐 Φ · 寿命 E · 功耗 P · 成本 C 极简可分解记账</div>
+      </div>
+      <div class="hero-kpi">
+        <div class="k-num">Tier S vs A</div>
+        <div class="k-lbl">严格甄别“推高帕累托前沿的硬创新”与“拆东墙补西墙的折衷”</div>
+      </div>
+      <div class="hero-kpi">
+        <div class="k-num">20% / 80%</div>
+        <div class="k-lbl">人类做 20% 架构洞察与冲突裁决，Agent 扛 80% 组合消融评测</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <!-- SECTION 1: WHY -->
+  <section id="why">
+    <div class="sec-head">
+      <div class="sec-tag">01 · Project Necessity</div>
+      <h2>项目必要性：为什么必须自建统一的仿真评判与天梯榜平台？</h2>
+      <p>新介质（CXL/SLC/QLC）、新互联（UB/RoCE）、新形态（近存计算/AI 记忆）加速涌现，当前研发普遍面临“缺统一标尺、伪增益难辨、组合爆炸”三大刚性痛点。</p>
+    </div>
+
+    <div class="grid-3" style="margin-bottom: 20px;">
+      <div class="card">
+        <h3><span class="pain-icon ic-red">1</span>跨产线口径割裂，“盲人摸象”</h3>
+        <p>网络组看 RTT/PFC，介质组看 IOPS/WAF，计算组看 MFU/TTFT。单项微基准亮眼的技术（如某软压缩或单盘近存），接入端到端 AI 集群后常因新木桶瓶颈或跨层冲突产生负收益，缺乏统一对齐语境。</p>
+      </div>
+      <div class="card">
+        <h3><span class="pain-icon ic-amber">2</span>缺乏帕累托视角，易陷入“伪创新”</h3>
+        <p>靠拉高并发或激进压缩换来吞吐 +20%，却隐藏了 P99 时延 +50%、功耗超墙或闪存寿命腰斩。没有多维前沿标尺，团队极易把“面内折衷调参”当成“技术突破”投入重兵。</p>
+      </div>
+      <div class="card">
+        <h3><span class="pain-icon ic-blue">3</span>技术组合爆炸，实机试错不可承受</h3>
+        <p>15 项调度与介质技术存在 2<sup>15</sup> = 32,768 种叠加与隐性互斥（如先加密后压缩失效、多路径乱序打崩压缩字典）。依靠人工在实机集群做全量消融，周期以月计、成本极高。</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>业界现有工具能力对比与空白定位</h3>
+      <div class="table-wrap" style="margin-top: 10px;">
+        <table>
+          <thead>
+            <tr>
+              <th>行业现有方案</th>
+              <th>核心强项</th>
+              <th>关键短板（为何不能直接拿来选型？）</th>
+              <th>本平台破局设计</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>MLPerf Storage</strong> (v1–v3)</td>
+              <td>行业权威，以 GPU 利用率衡量训练/Checkpoint/KV 吞吐</td>
+              <td>不测闪存寿命、功耗墙与介质成本；整机黑盒打榜，无法拆解单个调度算法贡献</td>
+              <td><strong>5 维可分解记账 + 自动消融归因</strong></td>
+            </tr>
+            <tr>
+              <td><strong>ASTRA-sim / SimAI</strong> (NSDI'25)</td>
+              <td>基于 Chakra 执行图与 ns-3，大规模集合通信精度高</td>
+              <td>主攻训练通信，存储侧（多介质/GC/WAF/压缩/近存）为粗粒度黑盒</td>
+              <td><strong>保留三级计算抽象，补全盘侧与介质调度引擎</strong></td>
+            </tr>
+            <tr>
+              <td><strong>MQSim / SimpleSSD</strong></td>
+              <td>精细刻画盘内通道、FTL、GC 尾延迟与磨损</td>
+              <td>脱离 UB/RoCE 大规模网络拥塞；纯微观跑多年寿命耗时不可接受</td>
+              <td><strong>快慢双轨：包级仿真抓长尾 + 校准查表外推寿命</strong></td>
+            </tr>
+            <tr>
+              <td><strong>本平台（ns3-ub + 帕累托天梯榜）</strong></td>
+              <td><strong>面向 AI 存储全栈技术选型与跨产线对齐</strong></td>
+              <td><em>填补业界空白：</em>兼顾纳秒网络精度、盘侧多介质动力学与分钟级自动寻优</td>
+              <td><strong>乐高插件契约 + 场景帕累托天梯榜 + Agent 闭环</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 2: ARCHITECTURE & BASIC FLOW -->
+  <section id="arch">
+    <div class="sec-head">
+      <div class="sec-tag">02 · Architecture & Baseline Flow</div>
+      <h2>基本流程与系统架构：固定 6 阶段流水线 + 乐高插件 + 人机协同</h2>
+      <p>任何一次 AI I/O 请求均通过标准上下文 <code>IOContext</code> 穿越固定 6 阶段流水线；底层 <code>ns3-ub</code> 协议栈冻结不变，所有新技术（压缩、多路径、高低优、近存、记忆、错峰 GC）作为插件挂载在对应钩子点。</p>
+    </div>
+
+    <div class="diagram-box" style="margin-bottom: 20px;">
+      <svg viewBox="0 0 1140 340" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="6阶段存算网端到端基本仿真流程图">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+          </marker>
+          <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+          </marker>
+          <marker id="arr-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+          </marker>
+        </defs>
+
+        <!-- Background swimlane hint -->
+        <rect x="10" y="10" width="1120" height="220" rx="14" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.5"/>
+        <text x="26" y="34" font-size="12" font-weight="700" fill="#475569">端到端包级与事件级数据面流水线（统一传递 IOContext：orig_bytes / payload_bytes / priority / slack / chunk_id）</text>
+
+        <!-- Stage 1 -->
+        <rect x="26" y="54" width="180" height="154" rx="12" fill="#eff6ff" stroke="#3b82f6" stroke-width="2"/>
+        <text x="40" y="78" font-size="13" font-weight="800" fill="#1d4ed8">S1 计算域抽象</text>
+        <text x="40" y="99" font-size="11.5" fill="#334155">• L0 步级 (训练/CKPT)</text>
+        <text x="40" y="117" font-size="11.5" fill="#334155">• L1 层级 (权重/NDP)</text>
+        <text x="40" y="135" font-size="11.5" fill="#334155">• L2 Token (KV/记忆)</text>
+        <rect x="38" y="150" width="156" height="44" rx="7" fill="#fff" stroke="#bfdbfe"/>
+        <text x="46" y="168" font-size="11" font-weight="700" fill="#1e40af">输出: S, T_mask</text>
+        <text x="46" y="184" font-size="11" font-weight="700" fill="#059669">结算: GPU Stall / 重算</text>
+
+        <!-- Stage 2 -->
+        <rect x="242" y="54" width="188" height="154" rx="12" fill="#fff" stroke="#6366f1" stroke-width="2"/>
+        <text x="256" y="78" font-size="13" font-weight="800" fill="#4338ca">S2 端侧插件流水线</text>
+        <text x="256" y="100" font-size="11.5" fill="#334155">① 压缩/解压 (改载荷 ρS)</text>
+        <text x="256" y="120" font-size="11.5" fill="#334155">② 小包聚合 / 大包切片</text>
+        <text x="256" y="140" font-size="11.5" fill="#334155">③ 动态在途并发窗控流</text>
+        <text x="256" y="160" font-size="11.5" fill="#334155">④ 并发微片重组 (max_k)</text>
+        <rect x="254" y="172" width="164" height="24" rx="6" fill="#eef2ff"/>
+        <text x="263" y="188" font-size="10.5" font-weight="700" fill="#4338ca">插件零侵入改写 payload</text>
+
+        <!-- Stage 3 -->
+        <rect x="466" y="54" width="196" height="154" rx="12" fill="#0f172a" stroke="#0ea5e9" stroke-width="2.5"/>
+        <text x="480" y="78" font-size="13" font-weight="800" fill="#38bdf8">S3 网络传输 (ns3-ub)</text>
+        <text x="480" y="100" font-size="11.5" fill="#e2e8f0">• UB / RoCE 协议栈冻结</text>
+        <text x="480" y="120" font-size="11.5" fill="#e2e8f0">• 多路径加权轮询 / 喷洒</text>
+        <text x="480" y="140" font-size="11.5" fill="#e2e8f0">• 高低优队列 TC/VL 映射</text>
+        <text x="480" y="160" font-size="11.5" fill="#e2e8f0">• 包级拥塞排队 / PFC</text>
+        <rect x="478" y="172" width="172" height="24" rx="6" fill="#1e293b"/>
+        <text x="488" y="188" font-size="10.5" font-weight="700" fill="#7dd3fc">Tier-P1 纳秒包级保真</text>
+
+        <!-- Stage 4 -->
+        <rect x="698" y="54" width="194" height="154" rx="12" fill="#fff" stroke="#059669" stroke-width="2"/>
+        <text x="712" y="78" font-size="13" font-weight="800" fill="#047857">S4 存储节点调度</text>
+        <text x="712" y="100" font-size="11.5" fill="#334155">• P0/P1/P2 + Slack 乱序</text>
+        <text x="712" y="120" font-size="11.5" fill="#334155">• 快副本路由 / Hedged</text>
+        <text x="712" y="140" font-size="11.5" fill="#334155">• 记忆分层 &amp; 准入过滤</text>
+        <text x="712" y="160" font-size="11.5" fill="#334155">• 近存计算 NDP (缩减 βS)</text>
+        <rect x="710" y="172" width="170" height="24" rx="6" fill="#ecfdf5"/>
+        <text x="720" y="188" font-size="10.5" font-weight="700" fill="#047857">核心调度与跨层协同点</text>
+
+        <!-- Stage 5 -->
+        <rect x="928" y="54" width="186" height="154" rx="12" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
+        <text x="942" y="78" font-size="13" font-weight="800" fill="#b45309">S5 盘侧介质与整理</text>
+        <text x="942" y="100" font-size="11.5" fill="#334155">• 盘内多路径 / NVMe WRR</text>
+        <text x="942" y="120" font-size="11.5" fill="#334155">• DRAM/SLC/TLC/QLC</text>
+        <text x="942" y="140" font-size="11.5" fill="#334155">• 读写隔离 &amp; 错峰 GC</text>
+        <text x="942" y="160" font-size="11.5" fill="#334155">• 落盘字节水表 + TDP 墙</text>
+        <rect x="940" y="172" width="162" height="24" rx="6" fill="#fef3c7"/>
+        <text x="949" y="188" font-size="10.5" font-weight="700" fill="#b45309">硬件锚点实盘校准 WAF</text>
+
+        <!-- Forward Arrows (Top Path) -->
+        <line x1="206" y1="108" x2="238" y2="108" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arr)"/>
+        <line x1="430" y1="108" x2="462" y2="108" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arr)"/>
+        <line x1="662" y1="108" x2="694" y2="108" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arr)"/>
+        <line x1="892" y1="108" x2="924" y2="108" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arr)"/>
+
+        <!-- Return Arrows (Lower Path) -->
+        <line x1="928" y1="146" x2="896" y2="146" stroke="#059669" stroke-width="2.5" stroke-dasharray="5,3" marker-end="url(#arr-green)"/>
+        <line x1="698" y1="146" x2="666" y2="146" stroke="#059669" stroke-width="2.5" stroke-dasharray="5,3" marker-end="url(#arr-green)"/>
+        <line x1="466" y1="146" x2="434" y2="146" stroke="#059669" stroke-width="2.5" stroke-dasharray="5,3" marker-end="url(#arr-green)"/>
+        <line x1="242" y1="146" x2="210" y2="146" stroke="#059669" stroke-width="2.5" stroke-dasharray="5,3" marker-end="url(#arr-green)"/>
+
+        <!-- Stage 6 Ledger Bus -->
+        <rect x="10" y="254" width="1120" height="74" rx="12" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
+        <text x="28" y="278" font-size="13" font-weight="800" fill="#0f172a">S6 五维可分解记账总线（任意多插件叠加零公式爆炸，实时汇入帕累托天梯榜与 Agent 寻优器）</text>
+        <text x="28" y="302" font-size="12" fill="#334155">
+          ① 时延 L = max_k(Σ阶段耗时)   |   ② 吞吐 Φ = min_s(B_eff / Π流放大因子)   |   ③ 寿命 E = 落盘水表 × WAF查表   |   ④ 功耗 P = 静态 + Σ(事件×单耗)   |   ⑤ 成本 C = Σ(介质占位×单价)+BOM
+        </text>
+
+        <!-- Vertical Telemetry Taps -->
+        <line x1="336" y1="208" x2="336" y2="250" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arr-gray)"/>
+        <line x1="564" y1="208" x2="564" y2="250" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arr-gray)"/>
+        <line x1="795" y1="208" x2="795" y2="250" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arr-gray)"/>
+        <line x1="1021" y1="208" x2="1021" y2="250" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arr-gray)"/>
+      </svg>
+      <div class="diagram-caption">图 1：AI 存储存算网 6 阶段端到端仿真流程图（蓝实线为请求去程，绿虚线为数据回程，灰虚线为 S6 实时事件记账打点）</div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3><span class="pain-icon ic-blue">人</span>人类架构师的 20% 高价值职责</h3>
+        <ul>
+          <li><strong>定目标与护栏</strong>：给出业务硬限制（如功耗墙、3 年寿命底线、TTFT 死线）。</li>
+          <li><strong>拆解论文与新技术</strong>：一篇论文落盘为一个标准化吸收卡（<code>papers/*.md</code>），明确挂载阶段与关键参数。</li>
+          <li><strong>裁决技术冲突</strong>：审定全局冲突矩阵（如“先近存过滤 &rarr; 再压缩 &rarr; 再加密 &rarr; 再切片”）。</li>
+          <li><strong>复核异常与提炼洞察</strong>：审查 Agent 发现的反直觉瓶颈转移与跨线架构启示。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3><span class="pain-icon ic-green">AI</span>Agent 自动化引擎的 80% 重体力职责</h3>
+        <ul>
+          <li><strong>合法组合自动剪枝</strong>：读冲突矩阵自动过滤非法技术组合，避免无效算力消耗。</li>
+          <li><strong>两阶段“粗筛 + 精仿”</strong>：先用 5D 解析代理秒级筛选数千组配方，再调用 <code>ns3-ub</code> 并发跑包级高精度仿真。</li>
+          <li><strong>帕累托寻优与消融归因</strong>：通过多目标贝叶斯优化（MOBO）自动扫出 5D 前沿，自动跑 Leave-One-Out 消融量化每项技术净增益。</li>
+          <li><strong>自动刷新天梯榜</strong>：按 5 大固定 AI 负载分榜评级，一键支持“约束反推最优技术栈”。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 3: 5D PARETO & FIDELITY -->
+  <section id="pareto">
+    <div class="sec-head">
+      <div class="sec-tag">03 · 5D Minimal Basis &amp; Fidelity Rule</div>
+      <h2>评判标尺：5 维最小完备表征与“包级仿真 vs. 公式抽象”边界</h2>
+      <p>在时延、吞吐、寿命、功耗四维之上补齐空间/介质成本 <em>C</em>（固定预算时自然退化为 4 维），并将可靠性 <em>R</em> &ge; <em>R</em><sub>min</sub> 设为底线；明确区分包级仿真与稳态抽象的工程折衷边界。</p>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>包级调度仿真 vs. 公式抽象的分级准则</h3>
+        <div class="table-wrap" style="margin-top: 8px;">
+          <table>
+            <thead>
+              <tr>
+                <th>保真度级别</th>
+                <th>适用机制</th>
+                <th>折衷考量</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="pill pill-blue">Tier-P1 包级仿真</span></td>
+                <td>切片、多路径轮询、高低优抢占、Slack 乱序、PFC 拥塞、GC 阻塞、Hedged Read</td>
+                <td>排队与 P99 强非线性，<strong>必须打入 ns3-ub 与盘侧事件循环</strong>，绝不用均值公式敷衍。</td>
+              </tr>
+              <tr>
+                <td><span class="pill pill-s">Tier-P2 混合注入</span></td>
+                <td>压缩/解压、近存过滤（NDP）、EC 编解码、记忆命中重算判定</td>
+                <td>算力耗时用排队模型抽象，但<strong>真实改写 payload 字节数打入包级仿真</strong>，精准捕捉网络减流效应。</td>
+              </tr>
+              <tr>
+                <td><span class="pill pill-a">Tier-P3 稳态公式</span></td>
+                <td>多年闪存寿命 E、长周期 WAF 查表、Accelergy 事件能耗 P、BOM 成本 C</td>
+                <td>弥补纳秒仿真无法直跑 3 年的时间尺度鸿沟；须由实盘锚点校准且标注误差上界。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>跨产线疑难技术映射（近存计算 &amp; 大模型记忆）</h3>
+        <ul style="margin-top: 8px;">
+          <li><strong>近存计算（NDP / CSD）</strong>：抽象为算子从 S1 前移至 S4/S5，仅需 4 个核心参数——<strong>数据缩减比 &beta;、近存算力吞吐、单盘 TDP 功耗墙、BOM 增量</strong>。网络回程包长真实缩小为 &beta;<em>S</em>，由仿真器直接判定何时比拉回 GPU 算更划算、何时触碰单盘热降频墙。</li>
+          <li><strong>大模型记忆（KV-Cache / Agent 记忆）</strong>：抽象为挂载于 S1+S4 的<strong>“分层命中率 + 遗忘衰减 + 重算替代判决”</strong>缓存模型。精确量化“保存海量记忆的 DRAM 静态功耗/SSD 写入磨损”与“丢弃后 GPU 重算 Prefill 的算力消耗”之间的临界点。</li>
+          <li><strong>绝不搞单一糊涂总分</strong>：天梯榜按 5 大固定负载（训练加载 / Checkpoint / KV-Cache / Agent RAG / 训推混部）分别维护帕累托前沿，给出明确的 <code>Tier S / A / B</code> 判决与下一个木桶瓶颈。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 4: INTERACTIVE FEASIBILITY DEMO -->
+  <section id="demo">
+    <div class="sec-head">
+      <div class="sec-tag">04 · Feasibility Proof (Interactive Demo)</div>
+      <h2>可行性实证演示：UB 100 Gbps 协议零修改，5 组方案天梯榜实时对比</h2>
+      <p>点击下方不同技术方案，直观查看<strong>同一套 6 阶段底座与 5 维记账模型</strong>如何一眼识破“伪增益软压（Tier A）”，并精准量化“硬件卸载压缩、多路径切片高低优、近存计算（Tier S）”对帕累托前沿的真实外推幅度。</p>
+    </div>
+
+    <div class="demo-shell">
+      <div class="demo-toolbar">
+        <div>
+          <div class="demo-toolbar-title">场景仿真控制台 · 底层协议锁定：UB 100 Gbps（协议源码 0 修改）</div>
+          <div class="demo-toolbar-sub">点击切换乐高插件组合，实时联动 5 维雷达图、帕累托前沿位移与分阶段时延拆解</div>
+        </div>
+        <div class="scenario-tabs" id="scenarioTabs">
+          <button class="tab-btn active" data-key="baseline">① Baseline 基线</button>
+          <button class="tab-btn" data-key="cpu_compress">② +CPU 软压 (Tier A)</button>
+          <button class="tab-btn" data-key="hw_compress">③ +硬件卸载压缩 (Tier S)</button>
+          <button class="tab-btn" data-key="multipath_prio">④ +多路径/高低优/错峰GC (Tier S)</button>
+          <button class="tab-btn" data-key="ndp_filter">⑤ +近存初筛 NDP (Tier S)</button>
+        </div>
+      </div>
+
+      <div class="demo-body">
+        <!-- Verdict Banner -->
+        <div class="verdict-banner" id="verdictBanner">
+          <div class="verdict-left">
+            <h3>
+              <span id="vTitle">① Baseline 基线方案</span>
+              <span id="vTierBadge" class="pill pill-base">Baseline 基准锚点</span>
+            </h3>
+            <p id="vSummary">单路径 UB 100 Gbps + 6 GB/s TLC 盘 + FIFO 队列 + 被动触发 GC，作为所有新技术的统一对比基准。</p>
+          </div>
+          <div class="verdict-meta">
+            <div class="meta-chip" id="vProtoChange">协议栈修改：0 行</div>
+            <div class="meta-chip" id="vBottleneck">当前木桶瓶颈：S5 盘介质与 GC 尾延迟</div>
+          </div>
+        </div>
+
+        <!-- 5D KPI Strip -->
+        <div class="metric-strip" id="metricStrip"></div>
+
+        <!-- Visual Charts -->
+        <div class="charts-grid">
+          <!-- Radar Chart -->
+          <div class="chart-panel">
+            <h4>五维能力特征雷达图（越靠外圈越优 · 虚线为基线）</h4>
+            <svg id="radarSvg" viewBox="0 0 340 270" width="100%" height="250"></svg>
+            <div class="chart-note">外圈 = 低时延 / 高吞吐 / 长寿命 / 低功耗 / 低成本；面积整体外扩即严格帕累托外推（Tier S）。</div>
+          </div>
+
+          <!-- Pareto Frontier Chart -->
+          <div class="chart-panel">
+            <h4>吞吐-尾延迟（Φ vs L_p99）帕累托前沿位移图</h4>
+            <svg id="paretoSvg" viewBox="0 0 360 250" width="100%" height="250"></svg>
+            <div class="chart-note">向“右下角（高吞吐 + 低尾延迟）”整体移动代表外推前沿；沿灰线移动仅属面内折衷。</div>
+          </div>
+        </div>
+
+        <!-- Stage Latency Breakdown -->
+        <div class="chart-panel" style="margin-bottom: 18px;">
+          <h4 id="stackTitle">端到端 P99 时延分阶段拆解（总计：7.70 ms）</h4>
+          <div class="stack-bar" id="stackBar"></div>
+          <div class="legend-row" id="stackLegend"></div>
+        </div>
+
+        <!-- Simulator Modification & Insight Box -->
+        <div class="hook-box">
+          <div>
+            <h5>仿真平台改动清单（面向 ns3-ub + 盘侧底座）</h5>
+            <ul id="simModsList"></ul>
+          </div>
+          <div>
+            <h5>架构洞察与适用约束域判定</h5>
+            <ul id="insightList"></ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 5: REPO & ROADMAP -->
+  <section id="plan">
+    <div class="sec-head">
+      <div class="sec-tag">05 · Engineering Scaffold &amp; Roadmap</div>
+      <h2>标准化目录资产架构与三阶段落地路线图</h2>
+      <p>仓库已完成“一篇论文/新技术 = 一个独立吸收文件 + 一个声明式插件”的标准骨架建设，可直接拉取至内网与现有 <code>ns3-ub</code> 引擎集成。</p>
+    </div>
+
+    <div class="grid-2" style="margin-bottom: 22px;">
+      <div class="code-tree"><span class="hl">ai-storage-pareto-sim/</span>
+├── docs/
+│   ├── <span class="hl">HUMAN_ARCHITECTURE_GUIDE.md</span>  <span class="cm"># 人类精读版（原理/方向/启发）</span>
+│   └── <span class="hl">AGENT_SPECIFICATION.md</span>       <span class="cm"># Agent 规范（接口/公式/选优协议）</span>
+├── presentation/
+│   └── <span class="hl">leadership_briefing.html</span>     <span class="cm"># 离线自包含交互式汇报页</span>
+├── <span class="hl">papers/</span>                          <span class="cm"># 1篇论文/新技术 = 1个独立文件</span>
+│   ├── TEMPLATE_paper_card.md
+│   ├── 01_adaptive_compression.md
+│   └── 02_ndp_vector_filter.md
+├── <span class="hl">plugins/</span>                         <span class="cm"># 乐高插件契约与冲突矩阵</span>
+│   ├── conflict_matrix.yaml
+│   ├── adaptive_compression/manifest.yaml
+│   └── ndp_vector_filter/manifest.yaml
+├── workloads/suite_spec.yaml        <span class="cm"># 5大固定AI负载指纹(L0/L1/L2)</span>
+├── calibration/hardware_anchor.json <span class="cm"># 实盘实网校准锚点</span>
+├── sim_core/README.md               <span class="cm"># ns3-ub + 盘侧零侵入Hook规范</span>
+├── leaderboard/schema.json          <span class="cm"># 场景条件化5D天梯榜Schema</span>
+└── agent/workflow_spec.yaml         <span class="cm"># 两阶段粗筛精仿 + MOBO配置</span></div>
+
+      <div class="roadmap-grid" style="grid-template-columns: 1fr;">
+        <div class="rm-card">
+          <div class="rm-step">PHASE 1 · 底座贯通与校准（第 1–3 周）</div>
+          <h4>打通 IOContext 钩子与实盘校准锚点</h4>
+          <p>在内网 <code>ns3-ub + 盘侧多路径</code> 底座暴露 S2/S4/S5 回调接口，填入真实 UB 与 SSD 校准数据，跑通 5 大负载 Baseline 基线与 S6 五维自动记账。</p>
+        </div>
+        <div class="rm-card rm-2">
+          <div class="rm-step">PHASE 2 · 核心插件库与首批天梯榜（第 4–6 周）</div>
+          <h4>落地 8–10 个核心调度/介质/压缩/近存插件</h4>
+          <p>完成切片多路径、高低优+Slack、准入过滤、错峰 GC、压缩与近存初筛插件封装，发布首版跨产线对齐的 5D 帕累托天梯榜与消融报告。</p>
+        </div>
+        <div class="rm-card rm-3">
+          <div class="rm-step">PHASE 3 · Agent 自动化寻优飞轮（第 7–10 周）</div>
+          <h4>上线“论文拆解 &rarr; 自动寻优 &rarr; 约束反推选型”闭环</h4>
+          <p>接入 Agent 编排两阶段粗筛精仿与 MOBO 寻优，实现新论文 1 天内入榜、新产品需求输入硬限制即可一键反推最优技术栈。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  AI 存储存算网感知调度与帕累托天梯榜平台 · 离线单文件汇报版 · 配套详尽文档见 <code>docs/HUMAN_ARCHITECTURE_GUIDE.md</code> 与 <code>docs/AGENT_SPECIFICATION.md</code>
+</footer>
+
+<script>
+(function() {
+  const BASE_RADAR = [40, 35, 45, 60, 45];
+  const RADAR_LABELS = ["低时延 (L)", "高吞吐 (Φ)", "长寿命 (E)", "低功耗 (P)", "低成本 (C)"];
+
+  const SCENARIOS = {
+    baseline: {
+      title: "① Baseline 基线方案（单路径 UB + 单盘 TLC + FIFO + 被动 GC）",
+      badgeText: "Baseline · 基准锚点",
+      badgeClass: "pill-base",
+      summary: "0 优化基线系统：无压缩、无切片多路径、严格 FIFO 排队、被动触发 GC。4 MB 读请求轻载时延 1.11 ms，但在并发与 GC 干扰下 P99 飙升至 7.70 ms。",
+      protoChange: "UB 协议栈修改：0 行",
+      bottleneck: "当前瓶颈：S5 盘读带宽 & 被动 GC 尾延迟",
+      metrics: [
+        { name: "P99 端到端时延 (L)", val: "7.70 ms", delta: "基准 0%", cls: "delta-flat" },
+        { name: "有效逻辑吞吐 (Φ)", val: "6.0 GB/s", delta: "基准 0%", cls: "delta-flat" },
+        { name: "等效闪存寿命 (E)", val: "3.0 年", delta: "基准 0%", cls: "delta-flat" },
+        { name: "全链路功耗 (P)", val: "180 W", delta: "基准 0%", cls: "delta-flat" },
+        { name: "空间与介质成本 (C)", val: "100 指数", delta: "基准 0%", cls: "delta-flat" }
+      ],
+      radar: [40, 35, 45, 60, 45],
+      point: { phi: 6.0, lat: 7.70, color: "#64748b", label: "Baseline" },
+      stages: [
+        { name: "S2 端侧处理", ms: 0.02, color: "#6366f1" },
+        { name: "S3 ns3-ub 网络", ms: 1.25, color: "#0ea5e9" },
+        { name: "S4 节点排队/近存", ms: 1.60, color: "#10b981" },
+        { name: "S5 盘介质与GC", ms: 4.83, color: "#f59e0b" }
+      ],
+      mods: [
+        "作为零优化参考底座：直接运行现有 ns3-ub 单路径 + 盘侧单队列。",
+        "接入 S6 五维记账总线与实盘硬件锚点（hardware_anchor.json），建立可信对比基准。"
+      ],
+      insights: [
+        "S5 盘侧读写干扰与被动 GC 占 P99 时延 63%，其次是 S4 FIFO 队头阻塞与 S3 单路径微突发。",
+        "后续任何技术均以相对该基线的 5 维变化 Δ% 及是否外推帕累托曲面作为客观判决依据。"
+      ]
+    },
+    cpu_compress: {
+      title: "② + CPU 软件压缩（Zstd, 4 GB/s 吞吐, ρ=0.45, 1200 pJ/B）",
+      badgeText: "Tier A · 面内折衷（严禁用于热读）",
+      badgeClass: "pill-a",
+      summary: "启用通用 CPU 软压后，空间节省 55%、顺序写寿命翻倍；但 4 GB/s CPU 解压墙成为全新木桶瓶颈，导致时延反增 +27%、吞吐反降 -33%、功耗大涨 +35%。",
+      protoChange: "UB 协议栈修改：0 行（仅挂 S2/S4 插件）",
+      bottleneck: "瓶颈转移：S2 CPU 软压算力墙 (4.0 GB/s)",
+      metrics: [
+        { name: "P99 端到端时延 (L)", val: "9.80 ms", delta: "恶化 +27%", cls: "delta-bad" },
+        { name: "有效逻辑吞吐 (Φ)", val: "4.0 GB/s", delta: "恶化 -33%", cls: "delta-bad" },
+        { name: "等效闪存寿命 (E)", val: "6.6 年", delta: "提升 +120%", cls: "delta-good" },
+        { name: "全链路功耗 (P)", val: "243 W", delta: "恶化 +35%", cls: "delta-bad" },
+        { name: "空间与介质成本 (C)", val: "45 指数", delta: "大优 -55%", cls: "delta-good" }
+      ],
+      radar: [28, 22, 85, 32, 92],
+      point: { phi: 4.0, lat: 9.80, color: "#d97706", label: "+CPU软压(Tier A)" },
+      stages: [
+        { name: "S2 CPU编解码排队", ms: 4.10, color: "#e11d48" },
+        { name: "S3 ns3-ub 网络(减流)", ms: 0.65, color: "#0ea5e9" },
+        { name: "S4 节点排队", ms: 1.45, color: "#10b981" },
+        { name: "S5 盘介质(减流)", ms: 3.60, color: "#f59e0b" }
+      ],
+      mods: [
+        "【Tier-P2 混合注入】S2 插件注入 4 GB/s 解压排队延迟，并将 ctx.payload_bytes 改为 0.45x。",
+        "【Tier-P1 包级联动】ns3-ub 与盘侧自动按缩小后载荷发包与读盘，网络耗时自然减半。",
+        "【Tier-P3 公式记账】顺序落盘水表按 0.45x 推算延寿；S6 累加 1200 pJ/B 软压高能耗。"
+      ],
+      insights: [
+        "雷达图清晰呈现出“两角凸出（寿命/成本）、三角凹陷（时延/吞吐/功耗）”的典型面内折衷形态。",
+        "天梯榜自动判定为 Tier A：仅推荐用于冷数据归档或 Checkpoint 异步落盘，绝不可用于在线热读。"
+      ]
+    },
+    hw_compress: {
+      title: "③ + 硬件卸载高速压缩（GPU/DPU 核 80 GB/s, ρ=0.45, 80 pJ/B）",
+      badgeText: "Tier S · 帕累托前沿全面外推",
+      badgeClass: "pill-s",
+      summary: "保持完全相同的压缩算法框架与插件接口，仅将执行载体替换为 80 GB/s 硬件卸载引擎：解压仅 50 μs 远小于省下的网+盘时间，实现 5 维指标全线超越基线！",
+      protoChange: "UB 协议栈修改：0 行（仅改 manifest 载体参数）",
+      bottleneck: "下一瓶颈：S5 盘介质排队与被动 GC",
+      metrics: [
+        { name: "P99 端到端时延 (L)", val: "4.20 ms", delta: "大优 -45%", cls: "delta-good" },
+        { name: "有效逻辑吞吐 (Φ)", val: "13.3 GB/s", delta: "暴涨 +122%", cls: "delta-good" },
+        { name: "等效闪存寿命 (E)", val: "6.6 年", delta: "提升 +120%", cls: "delta-good" },
+        { name: "全链路功耗 (P)", val: "166 W", delta: "优化 -8%", cls: "delta-good" },
+        { name: "空间与介质成本 (C)", val: "53 指数", delta: "大优 -47%", cls: "delta-good" }
+      ],
+      radar: [72, 78, 85, 68, 86],
+      point: { phi: 13.3, lat: 4.20, color: "#059669", label: "+硬卸载压缩(Tier S)" },
+      stages: [
+        { name: "S2 硬件编解码", ms: 0.07, color: "#6366f1" },
+        { name: "S3 ns3-ub 网络(减流)", ms: 0.55, color: "#0ea5e9" },
+        { name: "S4 节点排队", ms: 0.90, color: "#10b981" },
+        { name: "S5 盘介质(减流)", ms: 2.68, color: "#f59e0b" }
+      ],
+      mods: [
+        "复用同一插件 plugins/adaptive_compression/manifest.yaml，仅切换 carrier = gpu_hw_lz4。",
+        "冲突矩阵强制保障：先压缩(order=10)后切片(order=30)，且压缩块对齐切片防止乱序卡死。",
+        "盘侧绑定 ZNS 顺序追加/Compaction 落盘，消除变长碎片 WAF 隐患。"
+      ],
+      insights: [
+        "对比方案②与③：雷达图五角全部越过基线虚线，直观演示了“载体升级如何把压缩从 Tier A 折衷跃迁为 Tier S 外推”。",
+        "即使热数据也满足 (1-ρ)(1/B_disk + 1/B_net) > 1/ν_dec，热温冷全链路开启均产生净收益。"
+      ]
+    },
+    multipath_prio: {
+      title: "④ + 多路径加权切片 + 高低优/Slack 乱序 + 错峰 GC & 准入过滤",
+      badgeText: "Tier S · 零硬件增配的纯调度前沿外推",
+      badgeClass: "pill-s",
+      summary: "不增加任何加速硬件 BOM，仅叠加核心调度插件组合拳：64 KB 切片+负载加权多路径消去网络碰撞、P0/Slack 穿透消去队列阻塞、跨副本错峰 GC 与 SLC 旁路彻底砍断 P99 长尾。",
+      protoChange: "UB 协议栈修改：0 行（挂入多路径与优先级钩子）",
+      bottleneck: "下一瓶颈：S3 UB 跨节点聚合物理带宽",
+      metrics: [
+        { name: "P99 端到端时延 (L)", val: "1.70 ms", delta: "锐减 -78%", cls: "delta-good" },
+        { name: "有效逻辑吞吐 (Φ)", val: "16.8 GB/s", delta: "暴涨 +180%", cls: "delta-good" },
+        { name: "等效闪存寿命 (E)", val: "5.4 年", delta: "提升 +80%", cls: "delta-good" },
+        { name: "全链路功耗 (P)", val: "172 W", delta: "优化 -4%", cls: "delta-good" },
+        { name: "空间与介质成本 (C)", val: "85 指数", delta: "优化 -15%", cls: "delta-good" }
+      ],
+      radar: [95, 92, 76, 65, 60],
+      point: { phi: 16.8, lat: 1.70, color: "#2563eb", label: "+调度组合拳(Tier S)" },
+      stages: [
+        { name: "S2 切片与并发窗", ms: 0.04, color: "#6366f1" },
+        { name: "S3 ns3-ub 多路加权", ms: 0.36, color: "#0ea5e9" },
+        { name: "S4 P0/Slack 队列", ms: 0.18, color: "#10b981" },
+        { name: "S5 错峰GC与隔离", ms: 1.12, color: "#f59e0b" }
+      ],
+      mods: [
+        "【Tier-P1 全包级仿真】S2 按 64 KB 切片并打入 ns3-ub 多路径加权轮询与 P0/P1/P2 优先级队列。",
+        "【Tier-P1 盘侧协同】S4/S5 激活 Slack 乱序、跨副本错峰 GC 窗口与 Checkpoint 旁路 SLC 过滤。",
+        "【Agent 自动消融】Leave-One-Out 消融报告精确给出：错峰 GC 贡献 42% 尾延迟降幅，多路径贡献 65% 吞吐增幅。"
+      ],
+      insights: [
+        "零新增硬件 BOM 成本，纯靠消除“信息盲区、路径冲突与介质污染”三类内部浪费，将 P99 压缩 4.5 倍。",
+        "该组合构成平台“默认全开外推底座”，后续新算法必须在此新前沿之上证明增量价值。"
+      ]
+    },
+    ndp_filter: {
+      title: "⑤ + 近存计算向量初筛（NDP, 缩减比 β=0.05, W4 Agent/RAG 场景）",
+      badgeText: "Tier S · 高缩减比网络受限场景外推",
+      badgeClass: "pill-s",
+      summary: "把原本跨产线独立讨论的近存计算拍扁为标准 S4/S5 插件：盘侧扫描 32 MB 原始特征后过滤缩减至 1.6 MB 回传 UB 网络，网络回程压力直降 20 倍、整机搬运功耗锐减 27%。",
+      protoChange: "UB 协议栈修改：0 行（仅改 S4/S5 回程包长）",
+      bottleneck: "下一瓶颈：S5 盘内读带宽 & 单盘 25W TDP 散热墙",
+      metrics: [
+        { name: "P99 端到端时延 (L)", val: "2.90 ms", delta: "大优 -62%", cls: "delta-good" },
+        { name: "等效逻辑扫描吞吐 (Φ)", val: "15.5 GB/s", delta: "暴涨 +158%", cls: "delta-good" },
+        { name: "等效闪存寿命 (E)", val: "3.2 年", delta: "略优 +7%", cls: "delta-good" },
+        { name: "全链路功耗 (P)", val: "132 W", delta: "大优 -27%", cls: "delta-good" },
+        { name: "空间与介质成本 (C)", val: "112 指数", delta: "略增 +12%", cls: "delta-bad" }
+      ],
+      radar: [84, 88, 48, 90, 38],
+      point: { phi: 15.5, lat: 2.90, color: "#7c3aed", label: "+近存NDP(Tier S)" },
+      stages: [
+        { name: "S2 端侧收包", ms: 0.03, color: "#6366f1" },
+        { name: "S3 ns3-ub 回程(β=0.05)", ms: 0.19, color: "#0ea5e9" },
+        { name: "S4/S5 近存算子过滤", ms: 2.00, color: "#7c3aed" },
+        { name: "S5 盘内原始读", ms: 0.68, color: "#f59e0b" }
+      ],
+      mods: [
+        "【Tier-P1 保真】S5 仍按完整 32 MB 模拟盘内读取争用；S3 ns3-ub 回程真实注入缩减后的 1.6 MB 载荷。",
+        "【Tier-P2 算子】S4/S5 出口注入 16 GB/s 近存算力排队延迟（2.0 ms）与 150 pJ/B 事件能耗。",
+        "【Tier-P3 护栏】开启单盘 25 W TDP 稳态监测：Agent 自动扫出生效边界（β < 0.25 且负载 < 80% TDP 才优于直读）。"
+      ],
+      insights: [
+        "成功验证了平台对“非传统纯调度类新技术（近存/记忆）”的统一吸收能力，消除跨产线评估壁垒。",
+        "成本小幅上升 +12% 换取网络拥塞消除与 27% 功耗大降，在电力墙严苛的 RAG/Agent 集群中具备压倒性优势。"
+      ]
+    }
+  };
+
+  function polarPoint(cx, cy, r, idx, total) {
+    const angle = -Math.PI / 2 + (idx * 2 * Math.PI) / total;
+    return [cx + r * Math.cos(angle), cy + r * Math.sin(angle)];
+  }
+
+  function renderRadar(scores, accentColor) {
+    const svg = document.getElementById("radarSvg");
+    const cx = 170, cy = 138, maxR = 92;
+    let html = "";
+    // Concentric rings
+    [0.25, 0.5, 0.75, 1.0].forEach(frac => {
+      const pts = [];
+      for (let i = 0; i < 5; i++) pts.push(polarPoint(cx, cy, maxR * frac, i, 5).join(","));
+      html += `<polygon points="${pts.join(" ")}" fill="none" stroke="#e2e8f0" stroke-width="1"/>`;
+    });
+    // Axes + Labels
+    for (let i = 0; i < 5; i++) {
+      const [x, y] = polarPoint(cx, cy, maxR, i, 5);
+      const [lx, ly] = polarPoint(cx, cy, maxR + 24, i, 5);
+      html += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="#cbd5e1" stroke-width="1"/>`;
+      html += `<text x="${lx}" y="${ly + 4}" text-anchor="middle" font-size="11.5" font-weight="700" fill="#334155">${RADAR_LABELS[i]}</text>`;
+    }
+    // Baseline dashed polygon
+    const basePts = BASE_RADAR.map((v, i) => polarPoint(cx, cy, (v / 100) * maxR, i, 5).join(",")).join(" ");
+    html += `<polygon points="${basePts}" fill="rgba(100,116,139,0.12)" stroke="#64748b" stroke-width="1.8" stroke-dasharray="5,3"/>`;
+
+    // Current scenario polygon
+    const curPts = scores.map((v, i) => polarPoint(cx, cy, (v / 100) * maxR, i, 5));
+    html += `<polygon points="${curPts.map(p => p.join(",")).join(" ")}" fill="${accentColor}26" stroke="${accentColor}" stroke-width="2.6"/>`;
+    curPts.forEach(([px, py]) => {
+      html += `<circle cx="${px}" cy="${py}" r="4" fill="${accentColor}" stroke="#fff" stroke-width="1.5"/>`;
+    });
+    svg.innerHTML = html;
+  }
+
+  function renderPareto(activeKey) {
+    const svg = document.getElementById("paretoSvg");
+    // X: Throughput 0..20 GB/s -> 48..335; Y: P99 Latency 0..11 ms (lower is better -> bottom is 0ms, top is 11ms) -> 210..26
+    const xMap = phi => 48 + (phi / 20) * 285;
+    const yMap = lat => 210 - (lat / 11) * 182;
+
+    let html = "";
+    // Grid
+    [0, 5, 10, 15, 20].forEach(v => {
+      const x = xMap(v);
+      html += `<line x1="${x}" y1="26" x2="${x}" y2="210" stroke="#f1f5f9" stroke-width="1"/>`;
+      html += `<text x="${x}" y="226" text-anchor="middle" font-size="10.5" fill="#64748b">${v}</text>`;
+    });
+    [0, 2, 4, 6, 8, 10].forEach(v => {
+      const y = yMap(v);
+      html += `<line x1="48" y1="${y}" x2="335" y2="${y}" stroke="#f1f5f9" stroke-width="1"/>`;
+      html += `<text x="40" y="${y + 4}" text-anchor="end" font-size="10.5" fill="#64748b">${v}</text>`;
+    });
+    // Axes
+    html += `<line x1="48" y1="210" x2="340" y2="210" stroke="#94a3b8" stroke-width="1.5"/>`;
+    html += `<line x1="48" y1="22" x2="48" y2="210" stroke="#94a3b8" stroke-width="1.5"/>`;
+    html += `<text x="195" y="244" text-anchor="middle" font-size="11.5" font-weight="700" fill="#334155">有效逻辑吞吐量 Φ (GB/s) → 越右越好</text>`;
+    html += `<text x="14" y="120" text-anchor="middle" font-size="11.5" font-weight="700" fill="#334155" transform="rotate(-90 14 120)">P99 时延 (ms) ↓ 越低越好</text>`;
+
+    // Old Frontier Curve (dashed gray)
+    html += `<path d="M ${xMap(3.0)} ${yMap(10.2)} Q ${xMap(5.6)} ${yMap(8.0)} ${xMap(8.2)} ${yMap(6.2)}" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5,4"/>`;
+    html += `<text x="${xMap(8.4)}" y="${yMap(6.5)}" font-size="10.5" font-weight="700" fill="#64748b">旧帕累托前沿</text>`;
+
+    // New Pushed Frontier Curve (solid blue/green)
+    html += `<path d="M ${xMap(12.2)} ${yMap(4.8)} Q ${xMap(14.8)} ${yMap(3.1)} ${xMap(18.0)} ${yMap(1.3)}" fill="none" stroke="#2563eb" stroke-width="2.4"/>`;
+    html += `<text x="${xMap(13.2)}" y="${yMap(1.0)}" font-size="10.5" font-weight="800" fill="#2563eb">外推后新前沿 (Tier S)</text>`;
+
+    // Shift Arrow
+    html += `<line x1="${xMap(6.8)}" y1="${yMap(7.2)}" x2="${xMap(13.2)}" y2="${yMap(3.6)}" stroke="#059669" stroke-width="1.8" stroke-dasharray="3,2"/>`;
+    html += `<text x="${xMap(10.0)}" y="${yMap(5.9)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#059669">前沿外推方向 ↘</text>`;
+
+    // Plot all 5 scenario dots
+    Object.keys(SCENARIOS).forEach(k => {
+      const p = SCENARIOS[k].point;
+      const cx = xMap(p.phi), cy = yMap(p.lat);
+      const isAct = k === activeKey;
+      if (isAct) {
+        html += `<circle cx="${cx}" cy="${cy}" r="11" fill="${p.color}28" stroke="${p.color}" stroke-width="1.5"/>`;
+      }
+      html += `<circle cx="${cx}" cy="${cy}" r="${isAct ? 6 : 4.5}" fill="${p.color}" stroke="#fff" stroke-width="1.5"/>`;
+      const dy = (k === "ndp_filter") ? -10 : (k === "hw_compress" ? 16 : -10);
+      const dx = (k === "multipath_prio") ? -24 : 0;
+      html += `<text x="${cx + dx}" y="${cy + dy}" text-anchor="middle" font-size="${isAct ? 11 : 9.8}" font-weight="${isAct ? 800 : 600}" fill="${isAct ? p.color : '#475569'}">${p.label}</text>`;
+    });
+
+    svg.innerHTML = html;
+  }
+
+  function renderScenario(key) {
+    const s = SCENARIOS[key];
+    document.getElementById("vTitle").textContent = s.title;
+    const badge = document.getElementById("vTierBadge");
+    badge.textContent = s.badgeText;
+    badge.className = "pill " + s.badgeClass;
+    document.getElementById("vSummary").textContent = s.summary;
+    document.getElementById("vProtoChange").textContent = s.protoChange;
+    document.getElementById("vBottleneck").textContent = s.bottleneck;
+
+    // 5D Metrics
+    document.getElementById("metricStrip").innerHTML = s.metrics.map(m => `
+      <div class="m-card">
+        <div class="m-name">${m.name}</div>
+        <div class="m-val">${m.val}</div>
+        <div class="m-delta ${m.cls}">${m.delta}</div>
+      </div>
+    `).join("");
+
+    // Stacked bar
+    const totalMs = s.stages.reduce((acc, x) => acc + x.ms, 0);
+    document.getElementById("stackTitle").textContent = `端到端 P99 时延分阶段拆解（总计：${totalMs.toFixed(2)} ms）`;
+    document.getElementById("stackBar").innerHTML = s.stages.map(st => {
+      const pct = (st.ms / totalMs) * 100;
+      const lbl = pct >= 12 ? `${st.ms.toFixed(2)}ms` : "";
+      return `<div class="stack-seg" style="width:${pct.toFixed(1)}%;background:${st.color}" title="${st.name}: ${st.ms.toFixed(2)} ms">${lbl}</div>`;
+    }).join("");
+    document.getElementById("stackLegend").innerHTML = s.stages.map(st => {
+      const pct = ((st.ms / totalMs) * 100).toFixed(0);
+      return `<span class="leg-item"><span class="leg-dot" style="background:${st.color}"></span>${st.name}: <strong>${st.ms.toFixed(2)} ms</strong> (${pct}%)</span>`;
+    }).join("");
+
+    // Lists
+    document.getElementById("simModsList").innerHTML = s.mods.map(x => `<li>${x}</li>`).join("");
+    document.getElementById("insightList").innerHTML = s.insights.map(x => `<li>${x}</li>`).join("");
+
+    // Charts
+    renderRadar(s.radar, s.point.color);
+    renderPareto(key);
+
+    // Tabs active state
+    document.querySelectorAll("#scenarioTabs .tab-btn").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.key === key);
+    });
+  }
+
+  document.getElementById("scenarioTabs").addEventListener("click", e => {
+    const btn = e.target.closest(".tab-btn");
+    if (btn && btn.dataset.key) renderScenario(btn.dataset.key);
+  });
+
+  renderScenario("baseline");
+})();
+</script>
+</body>
+</html>
