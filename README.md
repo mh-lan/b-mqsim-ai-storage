@@ -4,21 +4,32 @@
 - **网络协议底座**：[`open-usim/ns-3-ub`](https://gitcode.com/open-usim/ns-3-ub)（UnifiedBus 5 层协议栈、多路径与包喷洒）
 - **盘侧介质引擎**：[`CMU-SAFARI/MQSim`](https://github.com/CMU-SAFARI/MQSim)（真实 NVMe 多队列、通道并行、FTL、优先级乱序与 GC）
 
-> **桌面机实测可行性**：采用单进程库级嵌入 + MQSim 盘容量等比缩容（保留 8 通道×4 片×2 Die×2 Plane = 128 并行面、32 GB 缩容稳态），实测峰值内存仅 **145 MB**、单轮 2000 笔请求仿真仅 **0.17 s CPU 时间**，可在普通高频桌面 CPU + 32 GB 内存环境下流畅运行。
+---
+
+## 一、项目核心意义：为什么建这个平台？
+
+面对层出不穷的 AI 存储新技术（新介质、压缩、多路径、近存计算、大模型记忆），研发团队常面临**“跨产线口径割裂、把牺牲功耗/成本/寿命的伪增益当突破、多技术叠加组合爆炸”**三大难题。
+
+本平台的本质价值在于为 AI 存储架构选型建立一套**统一、可复现的 5 维量化试金石（时延、吞吐、盘寿命、功耗、成本）**：
+1. **用真实底层仿真说话**：直接链接真实 `CMU-SAFARI/MQSim` 与 `open-usim/ns-3-ub`（均零修改底层算法源码），实测单轮 2000 笔混合请求仅耗时 **0.17 s**、峰值内存 **145 MB**，在普通桌面 CPU + 32 GB 内存机器上即可流畅跑榜；
+2. **用 5 维帕累托天梯榜打破“单点盲区”**：以已入榜的两篇顶会工作实测为例——单开 `Mooncake`（FAST'25）虽把 P99 降了 76%，但功耗飙升 +191%、成本大涨 +42%；单开 `CacheGen`（SIGCOMM'24）成本大降 67%，但时延降幅有限；当两者在乐高框架下叠加为 `CacheGen + Mooncake` 时，天梯榜立即定量证明**双融合方案在全部 5 个维度上严格碾压单开 Mooncake**（P99 再降 54%、成本直降 66%、功耗反降 24%）；
+3. **人机协同提效**：人类聚焦技术原理拆解（1 篇论文 = 1 份独立说明卡）与冲突裁决；繁重的组合实验、消融对比与刷新榜单交由自动化脚本/Agent 几秒钟跑完。
+
+> **团队交流 / 领导汇报直接打开离线交互页**：[spec/leadership_briefing.html](spec/leadership_briefing.html)（100% 单文件离线自包含，零外链 CDN，已完全同步最新真实 `MQSim` 实测天梯榜与交互图表，拉取到内网浏览器直接双击打开）。
 
 ---
 
-## 一、仓库结构（严格双目录：规范文档 + 可运行代码仓）
+## 二、仓库结构（严格双目录：规范与汇报 + 可运行代码仓）
 
 ```text
 b-mqsim-ai-storage/
-├── README.md                                  # 项目总览、实测天梯榜与一键复现指引
-├── spec/                                      # 【目录 1：细化执行规范、天梯榜规则与汇报页】
+├── README.md                                  # 项目总览、核心意义、实测天梯榜与一键复现指引
+├── spec/                                      # 【目录 1：细化执行规范、天梯榜规则与离线汇报页】
+│   ├── leadership_briefing.html               # 离线自包含交互式汇报页（同步最新真实 MQSim 跑榜结果）
 │   ├── DESIGN_AND_LEADERBOARD.md              # 32G桌面机实测评估、5指标口径、天梯榜规则与30篇研究排序
-│   ├── ADD_NEW_TECH.md                        # 新论文/新技术接入规范（包级仿真 vs 公式估算折衷准则）
-│   └── leadership_briefing.html               # 100% 离线自包含交互式汇报页（内网浏览器直开）
+│   └── ADD_NEW_TECH.md                        # 新论文/新技术接入规范（包级仿真 vs 公式估算折衷准则）
 └── sim-repo/                                  # 【目录 2：精简可运行的初始化仿真代码仓】
-    ├── CMakeLists.txt                         # 编译真实 MQSim 静态库 + 宏观隔离桥接层
+    ├── CMakeLists.txt                         # 编译真实 MQSim 静态库 + 宏隔离桥接层
     ├── patches/mqsim_step_engine.patch        # 对 MQSim Engine 的 25 行最小纳秒步进补丁
     ├── src/
     │   ├── types.h                            # 请求、配置与 5 维指标数据结构
@@ -29,11 +40,11 @@ b-mqsim-ai-storage/
     │   └── main.cpp                           # 独立可运行主程序（直接链接真实 libmqsim.a）
     ├── ns3_ub_integration/ub-mqsim-example.cc # 基于真实 UbApp / RuntimeTask 的 ns-3-ub 单进程联合入口
     ├── configs/                               # 4 组天梯榜范例 JSON 配置
-    ├── papers/                                # 1 项技术 = 1 个详尽说明文档（含论文/思想/改动/数值/对比）
+    ├── papers/                                # 1 项技术 = 1 份详尽说明文档（论文/思想/改动/数值/对比）
     │   ├── 01_cachegen_sigcomm24.md
     │   ├── 02_mooncake_fast25.md
     │   └── 03_cachegen_plus_mooncake.md
-    ├── results/leaderboard.md                 # 自动生成的实测 5 维帕累托天梯榜
+    ├── results/leaderboard.md                 # 实测自动生成的 5 维帕累托天梯榜
     └── scripts/
         ├── fetch_deps.sh                      # 自动拉取 ns-3-ub & MQSim、打补丁并编译 libmqsim.a
         ├── run_all.sh                         # 一键编译、跑完所有配置并刷新天梯榜
@@ -42,22 +53,20 @@ b-mqsim-ai-storage/
 
 ---
 
-## 二、天梯榜实测范例（真实 `MQSim` 驱动，一键可复现）
+## 三、天梯榜实测范例（真实 `MQSim` 驱动，一键可复现）
 
-以下结果为 `bash sim-repo/scripts/run_all.sh` 在真实 `CMU-SAFARI/MQSim`（128 并行面 TLC 盘）+ UB 100 Gbps 混合 AI 负载（2000 笔请求：75% 前台 512 KB 读 + 25% 后台 1 MB 写）上的**真实跑榜快照**（完整版本见 [sim-repo/results/leaderboard.md](sim-repo/results/leaderboard.md)）：
+以下结果为 `bash sim-repo/scripts/run_all.sh` 在真实 `CMU-SAFARI/MQSim`（8 通道×4 片×2 Die×2 Plane = 128 并行面 TLC 盘）+ UB 100 Gbps 混合 AI 负载（2000 笔请求：75% 前台 512 KB 读 + 25% 后台 1 MB 写）上的**真实跑榜快照**（完整榜单见 [sim-repo/results/leaderboard.md](sim-repo/results/leaderboard.md)）：
 
 | 方案名称 | 帕累托评级 | P99 时延 (ms) | 均值时延 (ms) | 有效吞吐 (GB/s) | 盘寿命 (年) | 功耗 (W) | 成本指数 | MQSim 实测闪存读/写页 | 技术说明 |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
 | **baseline** | 基线锚点 | 565.31 (+0%) | 95.66 | 1.40 (+0%) | 1.82 (+0%) | 26.2 (+0%) | 100.0 (+0%) | 96,000 / 34,143 | [基线配置](sim-repo/configs/baseline.json) |
-| **cachegen_sigcomm24** | 前沿折衷（按约束选） | 375.67 (-34%) | 54.33 | 1.76 (+26%) | 6.48 (+256%) | 32.2 (+23%) | 33.0 (-67%) | 27,000 / 18,000 | [论文与改动说明](sim-repo/papers/01_cachegen_sigcomm24.md) |
+| **cachegen_sigcomm24** | 前沿折衷（低功耗/低成本） | 375.67 (-34%) | 54.33 | 1.76 (+26%) | 6.48 (+256%) | 32.2 (+23%) | **33.0 (-67%)** | 27,000 / 18,000 | [论文与改动说明](sim-repo/papers/01_cachegen_sigcomm24.md) |
 | **mooncake_fast25** | 被支配（淘汰） | 135.55 (-76%) | 13.34 | 2.64 (+89%) | 3.03 (+66%) | 76.3 (+191%) | 142.0 (+42%) | 43,264 / 19,232 | [论文与改动说明](sim-repo/papers/02_mooncake_fast25.md) |
-| **cachegen_plus_mooncake** | 前沿折衷（按约束选） | **61.75 (-89%)** | **4.47** | **3.10 (+121%)** | **10.80 (+493%)** | 57.7 (+120%) | 47.7 (-52%) | **12,168 / 10,800** | [双技术融合说明](sim-repo/papers/03_cachegen_plus_mooncake.md) |
-
-- **关键发现**：单开 `mooncake_fast25` 虽然大幅砍低时延，但因未压缩 KV 占用大容量 DRAM 池导致功耗（76.3 W）与成本（142.0）暴涨；在乐高框架下叠加 `cachegen_sigcomm24` 后，DRAM 与 SSD 占用同步缩减 $3.5\times$，`cachegen_plus_mooncake` 在**全部 5 维指标上严格支配单开 Mooncake**，并与单开 CacheGen 共同构成新的帕累托前沿。
+| **cachegen_plus_mooncake** | 前沿折衷（全能极致性能） | **61.75 (-89%)** | **4.47** | **3.10 (+121%)** | **10.80 (+493%)** | 57.7 (+120%) | 47.7 (-52%) | **12,168 / 10,800** | [双技术融合说明](sim-repo/papers/03_cachegen_plus_mooncake.md) |
 
 ---
 
-## 三、快速上手与内网联编
+## 四、快速上手与内网联编
 
 ### 1. 一键复现天梯榜（无需 CMake，只需 `clang++`/`g++` 和 `python3`）
 ```bash
@@ -72,7 +81,7 @@ bash scripts/run_all.sh
 2. 将 `sim-repo/ns3_ub_integration/ub-mqsim-example.cc` 放入 `third_party/ns-3-ub/scratch/` 并在其 `CMakeLists.txt` 中链接 `mqsim_bridge` 与 `libmqsim.a`；
 3. 在 `third_party/ns-3-ub/` 执行 `./ns3 configure && ./ns3 build` 即可运行单进程 `ns-3-ub + MQSim` 全包级联合仿真。
 
-### 3. 查阅离线汇报页与执行规范
-- 领导汇报 / 小组交流演示页（离线直开）：[spec/leadership_briefing.html](spec/leadership_briefing.html)
+### 3. 核心文档快速入口
+- 离线交互汇报演示页：[spec/leadership_briefing.html](spec/leadership_briefing.html)
 - 平台规范、32G 可行性实测与 30 篇相关研究排序：[spec/DESIGN_AND_LEADERBOARD.md](spec/DESIGN_AND_LEADERBOARD.md)
 - 新论文/新技术接入规范：[spec/ADD_NEW_TECH.md](spec/ADD_NEW_TECH.md)
