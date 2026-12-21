@@ -1,0 +1,11 @@
+{
+  "name": "baseline",
+  "num_requests": 2000,
+  "num_ub_paths": 4,
+  "num_disks": 4,
+  "enable_multipath": false,
+  "enable_priority": false,
+  "enable_stagger_gc": false,
+  "enable_slc_bypass": false,
+  "enable_compression": false
+}

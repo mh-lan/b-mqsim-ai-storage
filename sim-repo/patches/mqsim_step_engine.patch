@@ -1,0 +1,101 @@
+diff --git a/src/sim/Engine.cpp b/src/sim/Engine.cpp
+index f214fa2..6e5c301 100644
+--- a/src/sim/Engine.cpp
++++ b/src/sim/Engine.cpp
+@@ -52,12 +52,11 @@ namespace MQSimEngine
+ 		_ObjectList.erase(it);
+ 	}
+ 
+-	/// This is the main method of simulator which starts simulation process.
+-	void Engine::Start_simulation()
++	void Engine::Prepare_simulation()
+ 	{
+ 		started = true;
+ 
+-		for(std::unordered_map<sim_object_id_type, Sim_Object*>::iterator obj = _ObjectList.begin();
++		for (std::unordered_map<sim_object_id_type, Sim_Object*>::iterator obj = _ObjectList.begin();
+ 			obj != _ObjectList.end();
+ 			++obj) {
+ 			if (!obj->second->IsTriggersSetUp()) {
+@@ -70,26 +69,38 @@ namespace MQSimEngine
+ 			++obj) {
+ 			obj->second->Validate_simulation_config();
+ 		}
+-		
++
+ 		for (std::unordered_map<sim_object_id_type, Sim_Object*>::iterator obj = _ObjectList.begin();
+ 			obj != _ObjectList.end();
+ 			++obj) {
+ 			obj->second->Start_simulation();
+ 		}
+-		
+-		Sim_Event* ev = NULL;
+-		while (true) {
+-			if (_EventList->Count == 0 || stop) {
+-				break;
+-			}
++	}
+ 
+-			EventTreeNode* minNode = _EventList->Get_min_node();
+-			ev = minNode->FirstSimEvent;
++	bool Engine::Has_next_event() const
++	{
++		return _EventList->Count > 0 && !stop;
++	}
+ 
+-			_sim_time = ev->Fire_time;
++	sim_time_type Engine::Next_event_time() const
++	{
++		if (_EventList->Count == 0 || stop) {
++			return MAXIMUM_TIME;
++		}
++		return _EventList->Get_min_node()->Key;
++	}
+ 
++	void Engine::Step_until(sim_time_type target_time)
++	{
++		while (_EventList->Count > 0 && !stop) {
++			EventTreeNode* minNode = _EventList->Get_min_node();
++			if (minNode->Key > target_time) {
++				break;
++			}
++			Sim_Event* ev = minNode->FirstSimEvent;
++			_sim_time = ev->Fire_time;
+ 			while (ev != NULL) {
+-				if(!ev->Ignore) {
++				if (!ev->Ignore) {
+ 					ev->Target_sim_object->Execute_simulator_event(ev);
+ 				}
+ 				Sim_Event* consumed_event = ev;
+@@ -98,6 +109,16 @@ namespace MQSimEngine
+ 			}
+ 			_EventList->Remove(minNode);
+ 		}
++		if (_sim_time < target_time) {
++			_sim_time = target_time;
++		}
++	}
++
++	/// This is the main method of simulator which starts simulation process.
++	void Engine::Start_simulation()
++	{
++		Prepare_simulation();
++		Step_until(MAXIMUM_TIME);
+ 	}
+ 
+ 	void Engine::Stop_simulation()
+diff --git a/src/sim/Engine.h b/src/sim/Engine.h
+index d76771b..014b8c3 100644
+--- a/src/sim/Engine.h
++++ b/src/sim/Engine.h
+@@ -31,6 +31,10 @@ namespace MQSimEngine {
+ 		Sim_Object* GetObject(sim_object_id_type object_id);
+ 		void RemoveObject(Sim_Object* obj);
+ 		void Start_simulation();
++		void Prepare_simulation();
++		bool Has_next_event() const;
++		sim_time_type Next_event_time() const;
++		void Step_until(sim_time_type target_time);
+ 		void Stop_simulation();
+ 		bool Has_started();
+ 		bool Is_integrated_execution_mode();

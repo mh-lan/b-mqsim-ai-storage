@@ -1,0 +1,336 @@
+#include "mqsim_bridge.h"
+
+#include <algorithm>
+#include <cstring>
+#include <unordered_map>
+#include <vector>
+
+// 仅在本独立编译单元内包含 MQSim 头文件，安全隔离 `#define Simulator` 宏
+#include "exec/Device_Parameter_Set.h"
+#include "exec/Host_Parameter_Set.h"
+#include "exec/IO_Flow_Parameter_Set.h"
+#include "exec/SSD_Device.h"
+#include "host/Host_IO_Request.h"
+#include "host/IO_Flow_Base.h"
+#include "host/PCIe_Link.h"
+#include "host/PCIe_Root_Complex.h"
+#include "host/PCIe_Switch.h"
+#include "sim/Engine.h"
+#include "ssd/Host_Interface_NVMe.h"
+#include "ssd/Stats.h"
+#include "utils/Logical_Address_Partitioning_Unit.h"
+
+namespace {
+
+// 外部驱动型 NVMe IO Flow：将来自 ns-3-ub 的动态请求注入真实 MQSim NVMe 队列，并在完成时回调
+class IO_Flow_External : public Host_Components::IO_Flow_Base {
+public:
+    using SubDoneFn = std::function<void(uint64_t parent_req_id, uint64_t done_ns)>;
+
+    IO_Flow_External(const sim_object_id_type& name, uint16_t flow_id,
+                     LHA_type start_lsa, LHA_type end_lsa, uint16_t io_queue_id,
+                     uint16_t sq_size, uint16_t cq_size,
+                     IO_Flow_Priority_Class::Priority prio,
+                     Host_Components::PCIe_Root_Complex* rc,
+                     SubDoneFn sub_done_fn)
+        : IO_Flow_Base(name, flow_id, start_lsa, end_lsa, io_queue_id, sq_size, cq_size,
+                       prio, 0, 0.0, 1000000000U, HostInterface_Types::NVME, rc, nullptr,
+                       false, 1000000000ULL, ""),
+          sub_done_fn_(std::move(sub_done_fn)) {
+        next_progress_step = 200; // 关闭 MQSim 内部进度条刷屏
+    }
+
+    Host_Components::Host_IO_Request* Generate_next_request() override { return nullptr; }
+    void Validate_simulation_config() override {}
+    void Start_simulation() override { IO_Flow_Base::Start_simulation(); }
+
+    void Get_statistics(Utils::Workload_Statistics& stats,
+                        LPA_type (*)(LHA_type),
+                        page_status_type (*)(LHA_type)) override {
+        stats.Type = Utils::Workload_Type::SYNTHETIC;
+        stats.Stream_id = flow_id;
+        stats.Min_LHA = start_lsa_on_device;
+        stats.Max_LHA = end_lsa_on_device;
+    }
+
+    // 注册一条外部到达事件（按 arrival_ns 进入 MQSim 事件树）
+    void EnqueueExternalSubIO(uint64_t parent_req_id, bool is_read,
+                              uint64_t lba_sector, uint32_t sector_count, uint64_t arrival_ns) {
+        auto* req = new Host_Components::Host_IO_Request();
+        req->Arrival_time = arrival_ns;
+        req->Type = is_read ? Host_Components::Host_IO_Request_Type::READ
+                            : Host_Components::Host_IO_Request_Type::WRITE;
+        uint64_t span = (end_lsa_on_device > start_lsa_on_device + sector_count)
+                            ? (end_lsa_on_device - start_lsa_on_device - sector_count)
+                            : 1;
+        req->Start_LBA = start_lsa_on_device + (lba_sector % span);
+        req->LBA_count = sector_count;
+        ptr_to_parent_[req] = parent_req_id;
+
+        sim_time_type fire_time = std::max<sim_time_type>(arrival_ns, Simulator->Time());
+        Simulator->Register_sim_event(fire_time, this, req, 0);
+    }
+
+    void Execute_simulator_event(MQSimEngine::Sim_Event* ev) override {
+        auto* req = static_cast<Host_Components::Host_IO_Request*>(ev->Parameters);
+        if (!req) return;
+        STAT_generated_request_count++;
+        if (req->Type == Host_Components::Host_IO_Request_Type::READ) STAT_generated_read_request_count++;
+        else STAT_generated_write_request_count++;
+        Submit_io_request(req);
+    }
+
+    void NVMe_consume_io_request(Completion_Queue_Entry* cqe) override {
+        uint64_t parent_id = 0;
+        bool found = false;
+        auto it = nvme_software_request_queue.find(cqe->Command_Identifier);
+        if (it != nvme_software_request_queue.end() && it->second != nullptr) {
+            auto pit = ptr_to_parent_.find(it->second);
+            if (pit != ptr_to_parent_.end()) {
+                parent_id = pit->second;
+                ptr_to_parent_.erase(pit);
+                found = true;
+            }
+        }
+        uint64_t done_ns = Simulator->Time();
+        IO_Flow_Base::NVMe_consume_io_request(cqe);
+        IO_Flow_Base::NVMe_update_and_submit_completion_queue_tail();
+        if (found && sub_done_fn_) {
+            sub_done_fn_(parent_id, done_ns);
+        }
+    }
+
+private:
+    std::unordered_map<Host_Components::Host_IO_Request*, uint64_t> ptr_to_parent_;
+    SubDoneFn sub_done_fn_;
+};
+
+static IO_Flow_Parameter_Set_Synthetic* make_flow_param(IO_Flow_Priority_Class::Priority prio,
+                                                        unsigned int ch_no, unsigned int chip_no,
+                                                        unsigned int die_no, unsigned int plane_no) {
+    auto* p = new IO_Flow_Parameter_Set_Synthetic();
+    p->Device_Level_Data_Caching_Mode = SSD_Components::Caching_Mode::WRITE_CACHE;
+    p->Type = Flow_Type::SYNTHETIC;
+    p->Priority_Class = prio;
+    p->Channel_No = ch_no;
+    p->Channel_IDs = new flash_channel_ID_type[ch_no];
+    for (unsigned int i = 0; i < ch_no; ++i) p->Channel_IDs[i] = i;
+    p->Chip_No = chip_no;
+    p->Chip_IDs = new flash_chip_ID_type[chip_no];
+    for (unsigned int i = 0; i < chip_no; ++i) p->Chip_IDs[i] = i;
+    p->Die_No = die_no;
+    p->Die_IDs = new flash_die_ID_type[die_no];
+    for (unsigned int i = 0; i < die_no; ++i) p->Die_IDs[i] = i;
+    p->Plane_No = plane_no;
+    p->Plane_IDs = new flash_plane_ID_type[plane_no];
+    for (unsigned int i = 0; i < plane_no; ++i) p->Plane_IDs[i] = i;
+    p->Initial_Occupancy_Percentage = 70;
+    p->Working_Set_Percentage = 85;
+    return p;
+}
+
+} // namespace
+
+struct MqsimBridge::Impl {
+    Device_Parameter_Set dev_params;
+    std::vector<IO_Flow_Parameter_Set*> flow_defs;
+    SSD_Device* ssd = nullptr;
+    Host_Components::PCIe_Link* pcie_link = nullptr;
+    Host_Components::PCIe_Root_Complex* pcie_rc = nullptr;
+    Host_Components::PCIe_Switch* pcie_sw = nullptr;
+    std::vector<Host_Components::IO_Flow_Base*> flows;
+    IO_Flow_External* high_flow = nullptr;
+    IO_Flow_External* low_flow = nullptr;
+
+    struct PendingParent {
+        uint64_t arrival_ns = 0;
+        uint32_t remaining = 0;
+    };
+    std::unordered_map<uint64_t, PendingParent> pending_parents;
+    MqsimDoneCallback done_cb;
+
+    uint64_t host_read_bytes = 0;
+    uint64_t host_write_bytes = 0;
+
+    ~Impl() {
+        Simulator->Reset();
+        delete high_flow;
+        delete low_flow;
+        delete pcie_sw;
+        delete pcie_rc;
+        delete pcie_link;
+        delete ssd;
+        for (auto* d : flow_defs) delete d;
+    }
+};
+
+MqsimBridge::MqsimBridge() : impl_(new Impl()) {}
+MqsimBridge::~MqsimBridge() = default;
+
+bool MqsimBridge::Init(bool enable_priority_ooo, bool enable_preempt_gc, uint32_t blocks_per_plane) {
+    Simulator->Reset();
+
+    // 32GB 桌面机友好参数：8通道×4片×2Die×2Plane=128并行面，容量按 blocks_per_plane 等比缩容
+    Device_Parameter_Set::Seed = 321;
+    Device_Parameter_Set::Enabled_Preconditioning = false;
+    Device_Parameter_Set::Memory_Type = NVM::NVM_Type::FLASH;
+    Device_Parameter_Set::HostInterface_Type = HostInterface_Types::NVME;
+    Device_Parameter_Set::IO_Queue_Depth = 4096;
+    Device_Parameter_Set::Queue_Fetch_Size = 512;
+    Device_Parameter_Set::Caching_Mechanism = SSD_Components::Caching_Mechanism::SIMPLE;
+    Device_Parameter_Set::Data_Cache_Sharing_Mode = SSD_Components::Cache_Sharing_Mode::SHARED;
+    Device_Parameter_Set::Data_Cache_Capacity = 64 * 1024 * 1024; // 64MB 盘内缓存
+    Device_Parameter_Set::Address_Mapping = SSD_Components::Flash_Address_Mapping_Type::PAGE_LEVEL;
+    Device_Parameter_Set::Ideal_Mapping_Table = true;
+    Device_Parameter_Set::Plane_Allocation_Scheme = SSD_Components::Flash_Plane_Allocation_Scheme_Type::CWDP;
+    Device_Parameter_Set::Transaction_Scheduling_Policy =
+        enable_priority_ooo ? SSD_Components::Flash_Scheduling_Type::PRIORITY_OUT_OF_ORDER
+                            : SSD_Components::Flash_Scheduling_Type::OUT_OF_ORDER;
+    Device_Parameter_Set::Overprovisioning_Ratio = 0.07;
+    Device_Parameter_Set::GC_Exec_Threshold = 0.05;
+    Device_Parameter_Set::Preemptible_GC_Enabled = enable_preempt_gc;
+    Device_Parameter_Set::GC_Hard_Threshold = 0.005;
+    Device_Parameter_Set::Dynamic_Wearleveling_Enabled = true;
+    Device_Parameter_Set::Static_Wearleveling_Enabled = false;
+    Device_Parameter_Set::Flash_Channel_Count = 8;
+    Device_Parameter_Set::Flash_Channel_Width = 1;
+    Device_Parameter_Set::Channel_Transfer_Rate = 800; // NVDDR2 高速通道
+    Device_Parameter_Set::Chip_No_Per_Channel = 4;
+    Device_Parameter_Set::Flash_Comm_Protocol = SSD_Components::ONFI_Protocol::NVDDR2;
+
+    Flash_Parameter_Set::Flash_Technology = Flash_Technology_Type::TLC;
+    Flash_Parameter_Set::CMD_Suspension_Support = NVM::FlashMemory::Command_Suspension_Mode::ERASE;
+    Flash_Parameter_Set::Page_Read_Latency_LSB = 50000;   // 50 us
+    Flash_Parameter_Set::Page_Read_Latency_CSB = 65000;
+    Flash_Parameter_Set::Page_Read_Latency_MSB = 80000;
+    Flash_Parameter_Set::Page_Program_Latency_LSB = 500000; // 500 us
+    Flash_Parameter_Set::Page_Program_Latency_CSB = 650000;
+    Flash_Parameter_Set::Page_Program_Latency_MSB = 800000;
+    Flash_Parameter_Set::Block_Erase_Latency = 3800000;     // 3.8 ms
+    Flash_Parameter_Set::Block_PE_Cycles_Limit = 3000;
+    Flash_Parameter_Set::Die_No_Per_Chip = 2;
+    Flash_Parameter_Set::Plane_No_Per_Die = 2;
+    Flash_Parameter_Set::Block_No_Per_Plane = blocks_per_plane;
+    Flash_Parameter_Set::Page_No_Per_Block = 256;
+    Flash_Parameter_Set::Page_Capacity = 8192; // 8KB 页
+    Flash_Parameter_Set::Page_Metadat_Capacity = 448;
+
+    impl_->flow_defs.push_back(make_flow_param(IO_Flow_Priority_Class::URGENT, 8, 4, 2, 2));
+    impl_->flow_defs.push_back(make_flow_param(IO_Flow_Priority_Class::HIGH,   8, 4, 2, 2));
+
+    impl_->ssd = new SSD_Device(&impl_->dev_params, &impl_->flow_defs);
+    auto* nvme_hi = static_cast<SSD_Components::Host_Interface_NVMe*>(impl_->ssd->Host_interface);
+
+    // PCIe Gen4 x4 (约 8 GB/s)
+    impl_->pcie_link = new Host_Components::PCIe_Link("Host.PCIeLink", nullptr, nullptr, 2.0, 4);
+    impl_->pcie_rc = new Host_Components::PCIe_Root_Complex(impl_->pcie_link, HostInterface_Types::NVME, nullptr, nullptr);
+    impl_->pcie_link->Set_root_complex(impl_->pcie_rc);
+    impl_->pcie_sw = new Host_Components::PCIe_Switch(impl_->pcie_link, impl_->ssd->Host_interface);
+    impl_->pcie_link->Set_pcie_switch(impl_->pcie_sw);
+    Simulator->AddObject(impl_->pcie_link);
+
+    auto on_sub_done = [this](uint64_t parent_id, uint64_t done_ns) {
+        auto it = impl_->pending_parents.find(parent_id);
+        if (it == impl_->pending_parents.end()) return;
+        if (it->second.remaining > 0) it->second.remaining--;
+        if (it->second.remaining == 0) {
+            uint64_t arr = it->second.arrival_ns;
+            impl_->pending_parents.erase(it);
+            if (impl_->done_cb) impl_->done_cb(parent_id, arr, done_ns);
+        }
+    };
+
+    uint16_t sq = nvme_hi->Get_submission_queue_depth();
+    uint16_t cq = nvme_hi->Get_completion_queue_depth();
+
+    impl_->high_flow = new IO_Flow_External(
+        "Host.ExtFlow.High", 0,
+        Utils::Logical_Address_Partitioning_Unit::Start_lha_available_to_flow(0),
+        Utils::Logical_Address_Partitioning_Unit::End_lha_available_to_flow(0),
+        FLOW_ID_TO_Q_ID(0), sq, cq, IO_Flow_Priority_Class::URGENT, impl_->pcie_rc, on_sub_done);
+
+    impl_->low_flow = new IO_Flow_External(
+        "Host.ExtFlow.Low", 1,
+        Utils::Logical_Address_Partitioning_Unit::Start_lha_available_to_flow(1),
+        Utils::Logical_Address_Partitioning_Unit::End_lha_available_to_flow(1),
+        FLOW_ID_TO_Q_ID(1), sq, cq, IO_Flow_Priority_Class::HIGH, impl_->pcie_rc, on_sub_done);
+
+    impl_->flows.push_back(impl_->high_flow);
+    impl_->flows.push_back(impl_->low_flow);
+    Simulator->AddObject(impl_->high_flow);
+    Simulator->AddObject(impl_->low_flow);
+
+    impl_->pcie_rc->Set_io_flows(&impl_->flows);
+    impl_->ssd->Attach_to_host(impl_->pcie_sw);
+    impl_->pcie_sw->Attach_ssd_device(impl_->ssd->Host_interface);
+
+    // 注册两个 NVMe 优先级流
+    for (auto* f : impl_->flows) {
+        nvme_hi->Create_new_stream(
+            f->Priority_class(),
+            f->Get_start_lsa_on_device(), f->Get_end_lsa_address_on_device(),
+            f->Get_nvme_queue_pair_info()->Submission_queue_memory_base_address,
+            f->Get_nvme_queue_pair_info()->Completion_queue_memory_base_address);
+    }
+
+    Simulator->Prepare_simulation();
+    return true;
+}
+
+void MqsimBridge::SetDoneCallback(MqsimDoneCallback cb) {
+    impl_->done_cb = std::move(cb);
+}
+
+void MqsimBridge::SubmitIO(uint64_t req_id, bool is_read, int priority,
+                           uint64_t lba_sector, uint64_t bytes, uint64_t arrival_ns) {
+    if (is_read) impl_->host_read_bytes += bytes;
+    else impl_->host_write_bytes += bytes;
+
+    // 真实 NVMe 块层按 128KB (256 sectors) 切分子命令下发至 MQSim，避免单条超 16-bit sector 上限
+    const uint64_t sub_bytes = 128ULL * 1024ULL;
+    uint32_t num_subs = static_cast<uint32_t>((bytes + sub_bytes - 1) / sub_bytes);
+    if (num_subs == 0) num_subs = 1;
+
+    impl_->pending_parents[req_id] = Impl::PendingParent{arrival_ns, num_subs};
+    IO_Flow_External* target_flow = (priority == 0) ? impl_->high_flow : impl_->low_flow;
+
+    uint64_t offset_sec = 0;
+    uint64_t rem_bytes = bytes;
+    for (uint32_t i = 0; i < num_subs; ++i) {
+        uint64_t cur = std::min(sub_bytes, rem_bytes);
+        uint32_t sectors = static_cast<uint32_t>((cur + 511) / 512);
+        if (sectors == 0) sectors = 8;
+        target_flow->EnqueueExternalSubIO(req_id, is_read, lba_sector + offset_sec, sectors, arrival_ns);
+        offset_sec += sectors;
+        rem_bytes = (rem_bytes > cur) ? (rem_bytes - cur) : 0;
+    }
+}
+
+void MqsimBridge::StepUntil(uint64_t target_ns) {
+    Simulator->Step_until(target_ns);
+}
+
+bool MqsimBridge::HasPendingEvents() const {
+    return Simulator->Has_next_event();
+}
+
+uint64_t MqsimBridge::NextEventTimeNs() const {
+    return Simulator->Next_event_time();
+}
+
+MqsimStats MqsimBridge::GetStats() const {
+    MqsimStats s;
+    s.flash_reads = SSD_Components::Stats::IssuedReadCMD +
+                    SSD_Components::Stats::IssuedMultiplaneReadCMD +
+                    SSD_Components::Stats::IssuedInterleaveReadCMD;
+    s.flash_writes = SSD_Components::Stats::IssuedProgramCMD +
+                     SSD_Components::Stats::IssuedMultiplaneProgramCMD +
+                     SSD_Components::Stats::IssuedInterleaveProgramCMD;
+    s.flash_erases = SSD_Components::Stats::IssuedEraseCMD +
+                     SSD_Components::Stats::IssuedMultiplaneEraseCMD;
+    s.gc_executions = SSD_Components::Stats::Total_gc_executions;
+    s.gc_page_moves = SSD_Components::Stats::Total_page_movements_for_gc;
+    s.host_read_bytes = impl_->host_read_bytes;
+    s.host_write_bytes = impl_->host_write_bytes;
+    return s;
+}

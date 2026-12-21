@@ -1,0 +1,15 @@
+{
+  "name": "cpu_compression",
+  "num_requests": 2000,
+  "num_ub_paths": 4,
+  "num_disks": 4,
+  "enable_multipath": false,
+  "enable_priority": false,
+  "enable_stagger_gc": false,
+  "enable_slc_bypass": false,
+  "enable_compression": true,
+  "compress_ratio": 0.45,
+  "codec_gbps": 4.0,
+  "codec_pj_per_byte": 1200.0,
+  "codec_hw_cost_add": 0.0
+}

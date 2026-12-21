@@ -1,0 +1,6 @@
+.DS_Store
+*.o
+ai_storage_sim
+sim-repo/third_party/
+sim-repo/build/
+sim-repo/results/*.json
