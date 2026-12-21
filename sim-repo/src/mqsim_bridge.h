@@ -21,19 +21,17 @@ public:
     MqsimBridge();
     ~MqsimBridge();
 
-    // 初始化真实 MQSim 多盘池：通过不重叠通道分区模拟 num_ssds 块独立 8 通道企业级 TLC NVMe SSD
-    // 默认 num_ssds=4 -> 32 通道 × 2 片 × 2 Die × 2 Plane = 256 并行面，64 blocks/plane (32GB 缩容，RSS < 220MB)
+    // 初始化真实 MQSim 多盘池：32 通道隔离 4 块 8 通道企业级 TLC NVMe SSD（256 并行面）
+    // enable_zns=true 时启用顺序分区写布局（消除随机覆写 GC 惩罚，减少 OP 预留开销）
     bool Init(bool enable_priority_ooo, bool enable_preempt_gc,
-              uint32_t num_ssds = 4, uint32_t blocks_per_plane = 64);
+              uint32_t num_ssds = 4, uint32_t blocks_per_plane = 64,
+              bool enable_zns = false);
 
     void SetDoneCallback(MqsimDoneCallback cb);
 
-    // 向指定逻辑 SSD (ssd_id) 提交一次真实 NVMe 读/写请求
-    // priority: 0=高优前台 KV 读 (NVMe URGENT), 1/2=低优后台写/冷读 (NVMe HIGH)
     void SubmitIO(uint64_t req_id, bool is_read, int priority, uint32_t ssd_id,
                   uint64_t lba_sector, uint64_t bytes, uint64_t arrival_ns);
 
-    // 由外部主时钟（真实 ns-3::Simulator 或主驱动）将 MQSim 事件树步进到 target_ns
     void StepUntil(uint64_t target_ns);
     bool HasPendingEvents() const;
     uint64_t NextEventTimeNs() const;

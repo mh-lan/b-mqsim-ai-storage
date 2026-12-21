@@ -1,0 +1,21 @@
+{
+  "name": "ioda_sosp21",
+  "category": "single",
+  "paper_ref": "spec/DESIGN_AND_LEADERBOARD.md",
+  "scenario": "Llama3-70B_8GPU_4SSD_4x100G_UB",
+  "ub_topo_dir": "configs/ub_topo_4rail",
+  "num_requests": 640,
+  "gpu_count": 8,
+  "burst_interval_us": 480.0,
+  "arrival_step_us": 15.0,
+  "kv_read_bytes": 655360,
+  "ckpt_write_bytes": 2097152,
+  "compute_mask_us": 2500.0,
+  "num_ub_paths": 4,
+  "num_ssds": 4,
+  "enable_multipath": false,
+  "enable_priority": true,
+  "enable_preempt_gc": true,
+  "enable_replica_failover": true,
+  "parity_cost_mult": 1.25
+}

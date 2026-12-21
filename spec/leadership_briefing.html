@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>AI 存储存算网联合仿真平台与 5 维天梯榜 — 通俗机制与方案汇报</title>
+<title>AI 存储存算网联合仿真平台与 5 维天梯榜 — 技术方案说明</title>
 <style>
   :root {
     --bg: #ffffff;
@@ -18,12 +18,10 @@
     --custom-bg: #fff7ed;
     --formula: #4b5563;
     --formula-bg: #f3f4f6;
-    --mod: #c02626;
+    --mod: #b91c1c;
     --mod-bg: #fef2f2;
     --good: #166534;
     --good-bg: #f0fdf4;
-    --warn: #92400e;
-    --warn-bg: #fffbeb;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html { scroll-behavior: smooth; }
@@ -44,7 +42,6 @@
     padding: 32px 28px 72px;
   }
 
-  /* Left TOC */
   .toc {
     position: sticky;
     top: 28px;
@@ -57,7 +54,6 @@
     font-size: 11.5px;
     font-weight: 700;
     color: var(--muted);
-    letter-spacing: 0.05em;
     margin-bottom: 10px;
   }
   .toc a {
@@ -78,10 +74,21 @@
     color: var(--muted);
     line-height: 1.65;
   }
+  .toc-link-btn {
+    display: block;
+    margin-top: 12px;
+    padding: 7px 10px;
+    background: var(--native-bg);
+    color: var(--native) !important;
+    border: 1px solid #bfd3e8;
+    border-radius: 4px;
+    font-weight: 600;
+    text-align: center;
+  }
+  .toc-link-btn:hover { background: #dce9f7 !important; }
 
   .doc { min-width: 0; }
 
-  /* Header */
   .doc-header {
     border-bottom: 2px solid var(--text);
     padding-bottom: 20px;
@@ -94,13 +101,13 @@
     margin-bottom: 6px;
   }
   .doc-header h1 {
-    font-size: 26px;
+    font-size: 25px;
     font-weight: 700;
     line-height: 1.32;
     margin-bottom: 10px;
   }
   .doc-lead {
-    font-size: 15px;
+    font-size: 14.8px;
     color: var(--muted);
     max-width: 880px;
     margin-bottom: 14px;
@@ -114,10 +121,9 @@
   }
   .meta-bar strong { color: var(--text); }
 
-  /* Sections */
-  section { margin-bottom: 48px; scroll-margin-top: 24px; }
+  section { margin-bottom: 46px; scroll-margin-top: 24px; }
   h2 {
-    font-size: 19px;
+    font-size: 18.5px;
     font-weight: 700;
     padding-bottom: 7px;
     border-bottom: 1px solid var(--border);
@@ -147,10 +153,7 @@
     margin: 14px 0 18px;
     font-size: 14px;
   }
-  .callout.good { border-left-color: var(--good); background: #f6fbf7; }
-  .callout.warn { border-left-color: var(--mod); background: #fff8f8; }
 
-  /* Grids */
   .grid-3 {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -168,30 +171,9 @@
     padding: 14px 16px;
     background: #fff;
   }
-  .box.pain {
-    border-top: 3px solid var(--mod);
-    background: #fffafa;
-  }
-  .box-title { font-size: 14px; font-weight: 700; margin-bottom: 5px; color: var(--text); }
+  .box-title { font-size: 14px; font-weight: 700; margin-bottom: 5px; }
   .box-desc { font-size: 13.5px; color: var(--muted); margin: 0; }
 
-  /* Plain-language glossary cards */
-  .glossary {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-    margin: 12px 0 18px;
-  }
-  .g-item {
-    border: 1px solid var(--border);
-    background: var(--surface);
-    padding: 11px 14px;
-    font-size: 13.5px;
-  }
-  .g-item strong { color: var(--text); }
-  .g-analogy { color: var(--native); font-weight: 600; }
-
-  /* Tags & Trend Badges */
   .tag {
     display: inline-block;
     font-size: 12px;
@@ -224,7 +206,6 @@
   .imp.down { background: var(--mod-bg);  border-color: #fecaca; color: var(--mod);  font-weight: 600; }
   .imp.flat { background: var(--surface); border-color: var(--border); color: var(--muted); }
 
-  /* Diagrams */
   .fig {
     border: 1px solid var(--border);
     background: #fff;
@@ -257,7 +238,6 @@
   .sw-mod     { background: var(--mod-bg);     border: 2px solid var(--mod); }
   .fig-cap { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
 
-  /* Method Card */
   .method-card {
     border: 1px solid var(--border);
     padding: 18px 20px;
@@ -283,7 +263,6 @@
     margin: 12px 0 6px;
   }
 
-  /* Tables */
   .table-wrap { overflow-x: auto; margin: 12px 0 16px; }
   table {
     width: 100%;
@@ -299,7 +278,6 @@
   th { background: var(--surface); font-weight: 600; white-space: nowrap; }
   tr.hl-row { background: #f0f6fc; }
 
-  /* Radar */
   .radar-layout {
     display: grid;
     grid-template-columns: 1.05fr 0.95fr;
@@ -365,7 +343,7 @@
   @media (max-width: 960px) {
     .page { grid-template-columns: 1fr; }
     .toc { position: static; border-right: none; border-bottom: 1px solid var(--border-light); padding: 0 0 12px; }
-    .grid-3, .grid-2, .glossary, .radar-layout { grid-template-columns: 1fr; }
+    .grid-3, .grid-2, .radar-layout { grid-template-columns: 1fr; }
   }
   @media print {
     .toc { display: none; }
@@ -378,136 +356,138 @@
 
 <div class="page">
   <aside class="toc">
-    <div class="toc-title">阅读导航</div>
-    <a href="#sec-why">1. 为什么建这个平台</a>
-    <a href="#sec-baseline">2. 先搞懂基线：原本怎么跑、为什么卡</a>
-    <a class="toc-sub" href="#sec-glossary">2.1 四个核心概念大白话</a>
-    <a class="toc-sub" href="#sec-seq">2.2 Baseline 交互时序图</a>
-    <a class="toc-sub" href="#sec-pains">2.3 基线的三大病根</a>
-    <a href="#sec-methods">3. 后面的工作分别治了啥病</a>
-    <a class="toc-sub" href="#m-cachegen">3.1 CacheGen（治病根 ①）</a>
-    <a class="toc-sub" href="#m-mooncake">3.2 Mooncake（治病根 ②③）</a>
-    <a class="toc-sub" href="#m-combined">3.3 双融合（①②③ 一起治）</a>
-    <a href="#sec-radar">4. 5 维雷达图与选型判决</a>
-    <a href="#sec-arch">5. 仿真架构与代码边界</a>
-    <a href="#sec-next">6. 后续演进方向</a>
+    <div class="toc-title">文档目录</div>
+    <a href="#sec-why">1. 立项背景与目标</a>
+    <a href="#sec-baseline">2. 基线流程说明（Baseline）</a>
+    <a class="toc-sub" href="#sec-objects">2.1 场景对象与负载组成</a>
+    <a class="toc-sub" href="#sec-seq">2.2 请求端到端时序图</a>
+    <a class="toc-sub" href="#sec-base-arch">2.3 基线模块配置</a>
+    <a href="#sec-methods">3. 方法改造示例与优化点</a>
+    <a class="toc-sub" href="#m-cachegen">3.1 CacheGen</a>
+    <a class="toc-sub" href="#m-mooncake">3.2 Mooncake</a>
+    <a class="toc-sub" href="#m-combined">3.3 两者组合</a>
+    <a href="#sec-radar">4. 5 维雷达图与选型参考</a>
+    <a href="#sec-arch">5. 仿真平台架构与边界</a>
+    <a href="#sec-next">6. 后续计划</a>
+
+    <a class="toc-link-btn" href="leaderboard_demo.html">查看 10+3 方法完整天梯榜 &rarr;</a>
 
     <div class="toc-meta">
-      <strong>仿真引擎</strong><br/>
-      真实 <code>ns-3-ub</code> + 真实 4 盘 <code>MQSim</code><br/><br/>
-      <strong>对齐场景</strong><br/>
+      <strong>联合引擎</strong><br/>
+      <code>open-usim/ns-3-ub</code><br/>
+      <code>CMU-SAFARI/MQSim</code><br/><br/>
+      <strong>基准场景</strong><br/>
       Llama3-70B 8 卡节点<br/>
-      (Mooncake + MLPerf v2.0)<br/><br/>
-      <strong>代码仓库</strong><br/>
-      <code>mh-lan/b-mqsim-ai-storage</code>
+      4&times;100G UB + 4&times;3.84TB SSD
     </div>
   </aside>
 
   <main class="doc">
     <header class="doc-header">
-      <div class="doc-kicker">跨团队交流与技术评审 · AI 存储存算网联合仿真平台</div>
-      <h1>AI 存储存算网联合仿真平台与 5 维帕累托天梯榜</h1>
+      <div class="doc-kicker">技术方案评审与小组交流 · AI 存储存算网联合仿真</div>
+      <h1>AI 存储存算网联合仿真平台与 5 维天梯榜</h1>
       <p class="doc-lead">
-        本文先用大白话和时序图讲清楚<strong>“最原始的 AI 存储是怎么跑、到底卡在哪里”</strong>，再逐一拆解业界代表方案分别改了哪一环、为什么见效、又付出了什么代价，最后用 <strong>5 维雷达图</strong> 给出清晰的技术选型结论。
+        面向大模型推理与训练存储选型，将 <code>open-usim/ns-3-ub</code>（UB 网络仿真器）与 <code>CMU-SAFARI/MQSim</code>（NVMe/NAND 盘仿真器）单进程联动，在同一基准负载下，从<strong>时延、吞吐、盘寿命、功耗、成本</strong> 5 个维度横向比较各类调度与介质方案。
       </p>
       <div class="meta-bar">
-        <span><strong>真实联跑：</strong>open-usim/ns-3-ub（UB 网络）+ CMU-SAFARI/MQSim（4 盘 SSD）</span>
-        <span><strong>桌面实测：</strong>单次约 2 秒 · 约 190 MB 内存 · 0 丢包</span>
+        <span><strong>运行后端：</strong>真实 ns-3-ub 逐包仿真 + 真实 4 盘 MQSim 闪存仿真</span>
+        <span><strong>实测开销：</strong>笔记本 CPU 单次约 2 秒 · 峰值内存约 190 MB</span>
+        <span><strong>完整榜单：</strong><a href="leaderboard_demo.html" style="color:var(--native);font-weight:600;">30 篇调研拆解 + 10 单项 / 3 组合实跑天梯榜</a></span>
       </div>
     </header>
 
     <!-- 1. WHY -->
     <section id="sec-why">
-      <h2>1. 为什么要做这个仿真天梯榜？</h2>
+      <h2>1. 为什么要搭建这套联合仿真平台</h2>
       <p>
-        大模型集群越来越贵，买来的 GPU 经常因为<strong>“等存储送数据”而停工发呆</strong>。为了提速，业界不断提出新方案（压缩、热内存池、多路径发包、盘内优先级等），但做架构选型时往往一团雾水：
+        在 AI 存储技术选型中，网络、盘介质和上层调度往往由不同团队分别评估，实际推进时存在三个常见问题：
       </p>
       <div class="grid-3">
         <div class="box">
-          <div class="box-title">各说各话，没法横比</div>
-          <p class="box-desc">网络组只看交换机，硬盘组只看盘吞吐，算法组只看 GPU 速度。需要一把贯通“算-网-盘”的统一尺子。</p>
+          <div class="box-title">评估口径不统一</div>
+          <p class="box-desc">网络侧关注队列与流控，盘侧关注 IOPS 与写放大，模型侧关注推理响应与算力利用率，缺乏贯通全链路的统一基准。</p>
         </div>
         <div class="box">
-          <div class="box-title">只报喜，容易藏代价</div>
-          <p class="box-desc">花钱堆内存、加链路都能跑得更快，但电费和采购成本会暴涨。必须同时看<strong>时延、吞吐、寿命、功耗、成本</strong> 5 个维度。</p>
+          <div class="box-title">单指标优化容易忽略代价</div>
+          <p class="box-desc">增加内存缓冲或网络端口可以降低时延，但会同步增加功耗与采购成本；需要同时观测 5 个维度以识别真实收益与折衷。</p>
         </div>
         <div class="box">
-          <div class="box-title">多技术叠加，靠猜不准</div>
-          <p class="box-desc">两项技术叠在一起是“1+1&gt;2”还是“互相打架”？在真机集群试错太贵太慢，用轻量仿真几秒就能看清趋势。</p>
+          <div class="box-title">组合实验在真机上成本高</div>
+          <p class="box-desc">多项技术叠加时存在执行顺序与耦合效应。先在单机轻量仿真中筛选有效组合，可以大幅缩减真机集群验证范围。</p>
         </div>
       </div>
     </section>
 
-    <!-- 2. BASELINE FIRST (OUTSIDER-FRIENDLY!) -->
+    <!-- 2. BASELINE (PURE, NEUTRAL, CLEAR WALKTHROUGH) -->
     <section id="sec-baseline">
-      <h2>2. 先搞懂基线（Baseline）：原本怎么跑、到底卡在哪里？</h2>
+      <h2>2. 基线（Baseline）原始流程说明</h2>
       <p>
-        如果连“什么优化都没加”的原始基线怎么工作都没看明白，后面所有论文听起来都是空中楼阁。我们先用 30 秒把涉及的 4 个对象翻译成大白话，再看一张完整的<strong>端到端交互时序图</strong>。
+        基线代表“不加任何额外优化插件”的标准远端存储访问路径。下面先交代基准场景的组成，再用时序图说明一次读请求和一次写请求在基线系统中按时间先后经过哪些步骤。
       </p>
 
-      <h3 id="sec-glossary">2.1 场景背景：8 张 GPU 跑大模型（Llama3-70B）时，为什么要频繁找存储？</h3>
-      <div class="glossary">
-        <div class="g-item">
-          <strong>① 前台急读（KV-Cache 读）</strong> &rarr; <span class="g-analogy">好比“急着翻历史草稿纸”</span><br/>
-          大模型多轮长对话时，把之前算过的中间结果存成草稿。下一轮回复时必须立刻把草稿读回 GPU 接着算，<strong>晚到一会儿 GPU 就会停工干等</strong>（对齐 Mooncake FAST'25 推理特征）。
-        </div>
-        <div class="g-item">
-          <strong>② 后台大块写（Checkpoint 写）</strong> &rarr; <span class="g-analogy">好比“打游戏定期存大存档”</span><br/>
-          系统在后台定期把模型权重/状态以很大块的数据写进硬盘防丢失（对齐 MLPerf Storage v2.0 口径）。它不急，但<strong>块头很大、极占网速和硬盘</strong>。
-        </div>
-        <div class="g-item">
-          <strong>③ UB 互联网络（<code>ns-3-ub</code> 仿真）</strong> &rarr; <span class="g-analogy">好比“连接算力和仓库的高速公路”</span><br/>
-          物理上铺了 4 条高速通道，但<strong>最原始的 Baseline 默认只走 1 条单车道</strong>，而且不管急不急，谁先来谁先走。
-        </div>
-        <div class="g-item">
-          <strong>④ 4 块 SSD 闪存盘（<code>MQSim</code> 仿真）</strong> &rarr; <span class="g-analogy">好比“数据仓库”</span><br/>
-          SSD 有个硬脾气：<strong>找东西（读）很快，往里塞（写）慢十倍，整理倒腾腾空间（GC 垃圾回收）更是慢几十倍</strong>，而且写多擦多会把盘提前用废（寿命缩短）。
-        </div>
+      <h3 id="sec-objects">2.1 基准场景与负载组成</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>组成部分</th><th>基线设定</th><th>说明</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>计算节点（Node 0）</strong></td>
+              <td>8 卡节点运行 Llama3-70B（TP=8）</td>
+              <td>周期性同步发出存储请求；在数据返回前，GPU 可继续执行一小段本地计算（掩盖窗口），超出该窗口后 GPU 进入等待状态。</td>
+            </tr>
+            <tr>
+              <td><strong>混合读写负载</strong></td>
+              <td>前台 KV-Cache 读（70%）<br/>后台 Checkpoint 写（20%）<br/>后台校验读（10%）</td>
+              <td>前台读用于恢复多轮对话的上下文 KV 数据（参考 Mooncake FAST'25 特征）；后台写用于定期持久化模型状态（参考 MLPerf Storage v2.0 口径）。</td>
+            </tr>
+            <tr>
+              <td><strong>UB 互联网络</strong></td>
+              <td>物理 4 路 100G UB 交换拓扑<br/>基线使用 1 条路径、单一优先级</td>
+              <td>由 <code>ns-3-ub</code> 执行逐包转发、交换机缓存排队与 CBFC 流控；基线默认关闭多路径切分，所有请求按先到先服务传输。</td>
+            </tr>
+            <tr>
+              <td><strong>存储节点与 4 盘 SSD</strong></td>
+              <td>无上层 DRAM 缓存池<br/>4 块 3.84 TB 企业级 TLC NVMe SSD</td>
+              <td>由 <code>MQSim</code> 模拟 32 通道隔离的 4 块盘。所有读写直接按静态轮询进入 SSD，盘内为常规乱序调度，后台垃圾回收（GC）不可打断。</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
 
-      <h3 id="sec-seq">2.2 Baseline 完整交互时序图：亲眼看一笔请求是怎么“堵死”的</h3>
+      <h3 id="sec-seq">2.2 基线端到端请求时序图</h3>
       <p>
-        下图按<strong>时间从上到下推进</strong>，画出了最原始 Baseline 里“前台急读（蓝线）”和“后台存盘大块写（橙线）”撞在一起时的真实过程。注意看左侧 GPU 生命线上是如何被逼出大片红色<strong>停工空转区</strong>的：
+        下图按时间从上到下展示基线中两类并发请求（后台写与前台读）经过的完整步骤：
       </p>
 
       <div class="fig">
         <div class="fig-head">
-          <div class="fig-title">图 1：Baseline 原始端到端交互时序图（时间从上往下推进，圈出三大病根）</div>
+          <div class="fig-title">图 1：Baseline 端到端请求处理时序图</div>
           <div class="legend">
-            <span class="leg"><span class="sw" style="background:#dbeafe;border:1.5px solid #1d4e89;"></span>前台急读（KV 草稿）</span>
-            <span class="leg"><span class="sw" style="background:#ffedd5;border:1.5px solid #c2410c;"></span>后台大块写（存档）</span>
-            <span class="leg"><span class="sw sw-mod"></span>堵点与 GPU 停工空转</span>
+            <span class="leg"><span class="sw" style="background:#dbeafe;border:1.5px solid #1d4e89;"></span>前台 KV 读请求</span>
+            <span class="leg"><span class="sw" style="background:#ffedd5;border:1.5px solid #9a3412;"></span>后台 Checkpoint 写请求</span>
+            <span class="leg"><span class="sw" style="background:#dcfce7;border:1.5px solid #166534;"></span>GPU 正常计算</span>
+            <span class="leg"><span class="sw sw-mod"></span>超过掩盖窗后的 GPU 等待</span>
           </div>
         </div>
         <div id="svg-baseline-seq"></div>
         <div class="fig-cap">
-          读图方法：GPU 发起前台读后，手头还有一小段活可以边算边等（绿条“计算掩盖窗”）；一旦数据在路上或硬盘里堵太久、超过了绿条长度，昂贵的 GPU 就只能停工干等（红条“GPU 空转”）。同时，未压缩的大块写反复砸进 SSD，盘寿命也在快速消耗。
+          流程小结：① 写请求直接经 UB 单路径进入目标 SSD，触发 NAND 编程及后台 GC；② 随后到达的前台读请求在 UB 单路径排队后，因存储节点没有上层内存缓存，直接进入 SSD 队列等待并读取 NAND 页，再经 UB 单路径回传至 GPU；③ 若总往返时间超过 GPU 本地计算掩盖窗，计算节点产生空闲等待。
         </div>
       </div>
 
-      <h3 id="sec-pains">2.3 一句话总结 Baseline 的三大病根</h3>
-      <div class="grid-3">
-        <div class="box pain">
-          <div class="box-title">病根 ①：货物太胖（没压缩）</div>
-          <p class="box-desc">KV 草稿与存档按原始大体积直接发网、直接写盘。不仅路上占带宽，还把 SSD 空间迅速塞满、把盘提前写废。</p>
-        </div>
-        <div class="box pain">
-          <div class="box-title">病根 ②：路窄且不让急车</div>
-          <p class="box-desc">网络只用 1 条单车道且 FIFO 先来先服务：庞大的后台存档“大货车”挡在前面，急用的前台读“救护车”被死死堵在后面。</p>
-        </div>
-        <div class="box pain">
-          <div class="box-title">病根 ③：全翻慢盘且写擦堵读</div>
-          <p class="box-desc">硬盘前面没有高速内存缓存，常用热门草稿每次都要钻进慢速 SSD 翻找；偏偏 SSD 正在写大块存档或整理垃圾（GC），把读请求堵到超时。</p>
-        </div>
-      </div>
-
+      <h3 id="sec-base-arch">2.3 基线模块框图</h3>
+      <p>
+        把上述时序映射到平台代码模块，即为下图所示的 5 段链路。后续介绍每个方法时，均在同一底图上用红框标出该方法的具体修改位置：
+      </p>
       <div class="fig">
         <div class="fig-head">
-          <div class="fig-title">图 2：Baseline 模块拓扑底图（后面所有新方法都将在这张同一底图上用红框标出改动点）</div>
+          <div class="fig-title">图 2：Baseline 模块流程底图</div>
           <div class="legend">
-            <span class="leg"><span class="sw sw-native"></span>原生引擎模块</span>
-            <span class="leg"><span class="sw sw-custom"></span>本仓驱动与桥接</span>
-            <span class="leg"><span class="sw sw-formula"></span>5 维结算层</span>
+            <span class="leg"><span class="sw sw-native"></span>原生引擎模块（ns-3-ub / MQSim）</span>
+            <span class="leg"><span class="sw sw-custom"></span>平台驱动与桥接层</span>
+            <span class="leg"><span class="sw sw-formula"></span>5 维指标结算层</span>
           </div>
         </div>
         <div id="svg-baseline"></div>
@@ -516,277 +496,142 @@
 
     <!-- 3. METHODS -->
     <section id="sec-methods">
-      <h2>3. 对症下药：后面每个工作分别优化了什么？</h2>
+      <h2>3. 新方法接入示例：每个方案改了哪些环节？</h2>
       <p>
-        搞懂了 Baseline 的三大病根，后面三套方案就一目了然了——它们不是凭空发明黑科技，而是<strong>精准对应上面的病根 ①、②、③ 下药</strong>：
+        下面以两篇代表工作（<code>CacheGen</code>、<code>Mooncake</code>）及两者的组合为例，说明平台如何将一篇论文的机制映射到具体模块并观测其变化。更多 <strong>10 项单项方法 + 3 项组合方法</strong> 的完整拆解与实测对比，请直接查看 <a href="leaderboard_demo.html" style="color:var(--native);font-weight:600;">独立天梯榜演示页（leaderboard_demo.html）</a>。
       </p>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>方案</th>
-              <th>治的是哪个病根？</th>
-              <th>一句话大白话解释</th>
-              <th>新引入的代价是什么？</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>CacheGen</strong><br/><span style="font-size:12px;color:var(--muted);">SIGCOMM'24</span></td>
-              <td><span class="tag tag-mod">专治病根 ①</span></td>
-              <td><strong>先给货物瘦身</strong>：用 GPU 把数据压成原来的约 1/3 再发网、再存盘，路堵时压得更狠</td>
-              <td>GPU 多花一点点编解码时间和电费</td>
-            </tr>
-            <tr>
-              <td><strong>Mooncake</strong><br/><span style="font-size:12px;color:var(--muted);">FAST'25 最佳论文</span></td>
-              <td><span class="tag tag-mod">专治病根 ②③</span></td>
-              <td><strong>扩四车道 + 开急车通道 + 盘前摆高速桌面</strong>：热门草稿直接放 DRAM 桌面秒拿，急件全程插队</td>
-              <td><strong>没治病根 ①</strong>，原始大块把昂贵高耗电的 DRAM 塞爆，成本和电费大涨</td>
-            </tr>
-            <tr class="hl-row">
-              <td><strong>CacheGen + Mooncake</strong><br/><span style="font-size:12px;color:var(--muted);">乐高双融合</span></td>
-              <td><span class="tag tag-good">病根 ①②③ 一起治</span></td>
-              <td><strong>先压瘦，再摆高速桌面、走四车道急件通道</strong>：桌面瞬间省出大半空间，仓库也不怎么去了</td>
-              <td>仅中等功耗（比单开 Mooncake 省电省钱一大截）</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
 
       <!-- Method 1 -->
       <div class="method-card" id="m-cachegen">
         <div class="method-head">
-          <h3>3.1 方法一：CacheGen — 专治“病根 ①（货太胖）”</h3>
-          <span class="method-ref">ACM SIGCOMM 2024 · 仅改端侧插件，网络和硬盘底层零修改</span>
+          <h3>3.1 方法一：CacheGen（KV-Cache 分布感知压缩与拥塞切档）</h3>
+          <span class="method-ref">ACM SIGCOMM 2024 · 修改位置：端侧插件层</span>
         </div>
         <p>
-          <strong>它优化了什么：</strong>在数据离开计算节点之前，利用 KV 草稿数据高度规律的特点，由 GPU 并行把大包压成原来的约 <strong>1/3</strong>；而且它会偷看 <code>ns-3-ub</code> 交换机是不是堵车，一发现排队变长就自动切到更狠的压缩档。结果是<strong>路还是那条单车道、盘还是那 4 块盘，但车体小了 2/3，排队瞬间消失一大半</strong>，盘写入量也同步暴跌。
+          <strong>具体改动：</strong>保持 UB 单路径和 4 块 SSD 的默认配置不变，仅在计算节点侧启用 <code>CacheGenPlugin</code>。数据外发前由 GPU 并行算术编码压缩为原体积的约 28%；插件同时读取 <code>ns-3-ub</code> 交换机的实时队列深度，排队超过阈值时切换至 22% 高压缩档。
         </p>
-
-        <div class="sub-fig-label">① 耗时前后对比（直观看出省掉了哪一大截等待）</div>
+        <p>
+          <strong>生效原理：</strong>网上传输字节与落盘闪存页数同步缩减约三分之二，排队耗时与写盘损耗明显下降；代价是引入少量 GPU 编解码时间与功耗。
+        </p>
+        <div class="sub-fig-label">耗时结构变化示意（Baseline vs CacheGen）</div>
         <div id="tl-cachegen"></div>
-
-        <div class="sub-fig-label">② 架构改动定位（红框 = 相对 Baseline 新增/修改的模块）</div>
-        <div class="fig" style="margin:6px 0 0;">
-          <div id="svg-cachegen"></div>
-        </div>
-
+        <div class="sub-fig-label">模块改动标注（红框为相对 Baseline 的变更位置）</div>
+        <div class="fig" style="margin:6px 0 0;"><div id="svg-cachegen"></div></div>
         <div class="impact-row">
-          <span class="imp up">时延大幅下降（GPU 零空转）</span>
-          <span class="imp up">有效吞吐翻倍以上</span>
-          <span class="imp up">盘寿命显著延长</span>
-          <span class="imp up">买盘成本大降（全场最省钱）</span>
-          <span class="imp down">代价：编解码功耗略升</span>
+          <span class="imp up">时延明显降低</span>
+          <span class="imp up">有效吞吐显著提升</span>
+          <span class="imp up">盘寿命大幅延长</span>
+          <span class="imp up">存储空间成本大幅下降</span>
+          <span class="imp down">代价：编解码功耗略增</span>
         </div>
       </div>
 
       <!-- Method 2 -->
       <div class="method-card" id="m-mooncake">
         <div class="method-head">
-          <h3>3.2 方法二：Mooncake — 专治“病根 ②③（路窄 + 全翻慢盘）”</h3>
-          <span class="method-ref">USENIX FAST 2025 Best Paper · 激活多路径、优先级与热内存池</span>
+          <h3>3.2 方法二：Mooncake（热内存池分流 + 4 路 UB 多路径 + 优先级隔离）</h3>
+          <span class="method-ref">USENIX FAST 2025 Best Paper · 修改位置：UB 网络配置 + 存储热池 + 盘队列配置</span>
         </div>
         <p>
-          <strong>它优化了什么：</strong>不做压缩，而是从“路”和“存储分层”下手——
-          （1）在 4 块 SSD 前面加一层 <strong>DRAM 热内存池</strong>，多轮对话常翻的热门草稿直接放内存桌面，超过一半的前台读直接秒回、<strong>彻底跳过慢速 SSD</strong>；
-          （2）在 <code>ns-3-ub</code> 中把单车道扩成 <strong>4 条并行车道（多路径条带）</strong>，同时给前台读开 <strong>高优专用道（VL 优先）</strong>，大块写必须靠边让行；
-          （3）在 <code>MQSim</code> 硬盘里开启<strong>急件插队与可暂停 GC</strong>，彻底解决写擦堵读。
+          <strong>具体改动：</strong>不改动数据压缩率，主要调整三处：（1）在存储节点入口增加 512 GB 级 DRAM/UB 热内存池，多轮复用的热门 KV 读直接命中内存返回，同时吸收部分短期写入；（2）在 <code>ns-3-ub</code> 开启 4 路 TPG 多路径传输，前台 KV 读分配高优虚拟通道（VL 1），后台写走 VL 7；（3）在 <code>MQSim</code> 开启优先级乱序队列与可抢占 GC。
         </p>
-
-        <div class="sub-fig-label">① 耗时前后对比（热读直接跳过硬盘秒回；温冷读靠四车道+急件插队也不卡）</div>
+        <p>
+          <strong>生效原理与代价：</strong>过半数前台读不再访问 SSD，且网络和盘内消除了后台写对前台读的阻塞，前台 KV 尾时延显著降低；但未压缩数据占用大量高单价、高刷新功耗的 DRAM，导致系统功耗与介质成本明显上升。
+        </p>
+        <div class="sub-fig-label">耗时结构变化示意（Baseline vs Mooncake）</div>
         <div id="tl-mooncake"></div>
-
-        <div class="sub-fig-label">② 架构改动定位（红框 = 相对 Baseline 新增/激活的模块）</div>
-        <div class="fig" style="margin:6px 0 0;">
-          <div id="svg-mooncake"></div>
-        </div>
-
-        <div class="callout warn" style="margin:12px 0 6px; font-size:13.5px;">
-          <strong>为什么天梯榜不推荐单独上它？</strong> 因为它没治病根 ①，原始未压缩的大块草稿把昂贵、费电的 DRAM 内存池塞得满满当当，导致功耗飙升、采购成本大涨。
-        </div>
+        <div class="sub-fig-label">模块改动标注（红框为相对 Baseline 的变更位置）</div>
+        <div class="fig" style="margin:6px 0 0;"><div id="svg-mooncake"></div></div>
         <div class="impact-row">
-          <span class="imp up">前台 KV 响应断崖式变快</span>
-          <span class="imp up">吞吐与盘寿命中等提升</span>
-          <span class="imp down">硬伤：DRAM 功耗激增</span>
-          <span class="imp down">硬伤：内存采购成本大涨</span>
+          <span class="imp up">前台 KV 尾时延大幅下降</span>
+          <span class="imp up">吞吐与寿命有所改善</span>
+          <span class="imp down">代价：DRAM 静态功耗大幅上升</span>
+          <span class="imp down">代价：内存采购成本明显增加</span>
         </div>
       </div>
 
       <!-- Method 3 -->
       <div class="method-card" id="m-combined">
         <div class="method-head">
-          <h3>3.3 乐高叠加：CacheGen + Mooncake — 三个病根一起治，互相放大收益</h3>
-          <span class="method-ref">零新增 C++ 代码双插件串联 · 先压瘦 &rarr; 再进热池 &rarr; 再走四车道高优</span>
+          <h3>3.3 组合方案：CacheGen + Mooncake（先压缩再进热池与多路径）</h3>
+          <span class="method-ref">无需新增代码，通过配置组合两个插件</span>
         </div>
         <p>
-          <strong>它优化了什么：</strong>把前两套工作按正确顺序串起来——<strong>先由 CacheGen 把数据压瘦成 1/3，再放进 Mooncake 的 DRAM 热池和 4 路高优通道</strong>。神奇的化学反应出现了：压缩不仅把落到 SSD 硬盘里的读写压到原来的约 <strong>1/4</strong>，更把 Mooncake 最花钱费电的 <strong>DRAM 内存池占位同步缩小了一大半</strong>，直接把 Mooncake 的硬伤治好了！
+          <strong>具体改动：</strong>按顺序串联上述两项机制：数据先经过 CacheGen 压缩，再进入 Mooncake 的 DRAM 热池判断与 4 路高优 UB 传输，温冷未命中部分以压缩态进入 4 盘优先级队列。
         </p>
-
-        <div class="sub-fig-label">① 耗时前后对比（网内与盘侧双重减负，全场最快且大幅省内存）</div>
+        <p>
+          <strong>协同效果：</strong>压缩使驻留在 DRAM 热池与 SSD 盘池的数据体积同步缩减，既保留了热层命中和多路径的低时延优势，又大幅压低了单开 Mooncake 的内存成本与静态功耗，实测在全部 5 个维度上均优于单开 Mooncake。
+        </p>
+        <div class="sub-fig-label">耗时结构变化示意（Baseline vs 组合方案）</div>
         <div id="tl-combined"></div>
-
-        <div class="sub-fig-label">② 架构改动定位（红框 = 双插件协同激活环节）</div>
-        <div class="fig" style="margin:6px 0 0;">
-          <div id="svg-combined"></div>
-        </div>
-
+        <div class="sub-fig-label">模块改动标注（红框为组合生效位置）</div>
+        <div class="fig" style="margin:6px 0 0;"><div id="svg-combined"></div></div>
         <div class="impact-row">
-          <span class="imp up">时延全场最低</span>
-          <span class="imp up">吞吐全场最高（超基线 3 倍）</span>
-          <span class="imp up">盘寿命延长超 4 倍</span>
-          <span class="imp up">成本反比基线低一半</span>
-          <span class="imp flat">功耗中等（比单开 Mooncake 省一大截）</span>
+          <span class="imp up">时延最低</span>
+          <span class="imp up">吞吐最高</span>
+          <span class="imp up">盘寿命最长</span>
+          <span class="imp up">成本低于基线</span>
+          <span class="imp flat">功耗中等（显著低于单开 Mooncake）</span>
         </div>
+      </div>
+
+      <div class="callout">
+        <strong>想看全部 30 篇调研拆解与 10 项单方法 + 3 项组合方法的真实联跑天梯榜？</strong><br/>
+        请打开独立天梯榜演示页：<a href="leaderboard_demo.html" style="color:var(--native);font-weight:700;">spec/leaderboard_demo.html</a>（包含 <code>CacheGen</code>、<code>Mooncake</code>、<code>RackBlox</code>、<code>Colloid</code>、<code>IODA</code>、<code>AITURBO</code>、<code>3FS CRAQ</code>、<code>ZNS SSD</code>、<code>ReFlex</code>、<code>HA-CSD</code> 及 3 个组合方案的修改点、雷达图与性能对比图）。
       </div>
     </section>
 
-    <!-- 4. RADAR CHART -->
+    <!-- 4. RADAR -->
     <section id="sec-radar">
-      <h2>4. 一图定胜负：5 维能力雷达图与选型结论</h2>
+      <h2>4. 5 维能力雷达图与选型参考</h2>
       <p>
-        对于仿真评测，<strong>5 个维度的整体轮廓</strong>比具体小数更有价值。下图把五个维度统一画成<strong>“越往外越优秀”</strong>（灰色虚线为 Baseline 原始轮廓）。点击按钮切换方案或点击<strong>“三方案叠图对比”</strong>，可以一眼看出谁是真突破、谁该被淘汰：
+        对于仿真评估，关注 5 个维度的相对趋势与非支配关系比纠结具体小数更有意义。下图将 5 个指标统一归一化为<strong>越向外越优</strong>的能力轮廓（灰色虚线为 Baseline）：
       </p>
 
       <div class="fig">
         <div class="fig-head">
-          <div class="fig-title">图 6：5 维帕累托能力雷达图（真实 ns-3-ub + 4 盘 MQSim 联跑结果归一化）</div>
+          <div class="fig-title">图 6：示例方案 5 维能力雷达图（基于真实 ns-3-ub + 4 盘 MQSim 联跑结果）</div>
           <div class="tab-bar" id="radarTabs">
             <button class="tab-btn" data-k="cachegen_sigcomm24">CacheGen</button>
             <button class="tab-btn" data-k="mooncake_fast25">Mooncake</button>
             <button class="tab-btn active" data-k="cachegen_plus_mooncake">CacheGen + Mooncake</button>
-            <button class="tab-btn" data-k="all">三方案叠图对比</button>
+            <button class="tab-btn" data-k="all">三方案叠图</button>
           </div>
         </div>
-
         <div class="radar-layout">
-          <div>
-            <svg id="radarSvg" viewBox="0 0 420 340" width="100%" height="330"></svg>
-          </div>
+          <div><svg id="radarSvg" viewBox="0 0 420 340" width="100%" height="330"></svg></div>
           <div class="summary-panel" id="radarSummary"></div>
         </div>
       </div>
 
-      <h3>直观选型结论（给业务线的判决依据）</h3>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>方案</th><th>天梯榜评级</th><th>核心优势</th><th>主要代价</th><th>怎么选？</th></tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>Baseline</strong></td>
-              <td><span class="tag tag-formula">基线锚点</span></td>
-              <td>零改动、功耗最低</td>
-              <td>单车道与慢盘写堵读，GPU 严重空转</td>
-              <td>仅作参照基线</td>
-            </tr>
-            <tr>
-              <td><strong>CacheGen</strong></td>
-              <td><span class="tag tag-good">前沿最优（省钱省电）</span></td>
-              <td>成本最低、省盘省电、网络与盘压齐降</td>
-              <td>少量端侧编解码功耗</td>
-              <td><strong>预算紧张、机房电力受限</strong>首选</td>
-            </tr>
-            <tr>
-              <td><strong>Mooncake</strong></td>
-              <td><span class="tag tag-mod">被支配（不推荐单开）</span></td>
-              <td>热读秒回、四车道高优</td>
-              <td>未压缩导致 DRAM 功耗与成本飙升</td>
-              <td>5 维全面落后于融合方案，应配合压缩上</td>
-            </tr>
-            <tr class="hl-row">
-              <td><strong>CacheGen + Mooncake</strong></td>
-              <td><span class="tag tag-native">前沿最优（综合最强）</span></td>
-              <td>时延最低、吞吐最高、寿命最长、成本仍低于基线</td>
-              <td>中等功耗（压缩后的热内存池）</td>
-              <td><strong>主力生产集群、追求极致性能</strong>首选</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
       <details>
-        <summary>展开查看真实 ns-3-ub + 4 盘 MQSim 联跑原始数据（供研发复核，汇报可跳过）</summary>
+        <summary>展开查看示例 4 组方案实测参考表（完整 14 组数据见 leaderboard_demo.html）</summary>
         <div class="table-wrap" style="margin-bottom:4px;">
           <table>
             <thead>
-              <tr>
-                <th>方案</th>
-                <th>总体 P99</th>
-                <th>前台 KV P99</th>
-                <th>有效吞吐</th>
-                <th>盘寿命估算</th>
-                <th>功耗估算</th>
-                <th>成本指数</th>
-                <th>UB 均延</th>
-                <th>MQSim 闪存读/写页</th>
-              </tr>
+              <tr><th>方案</th><th>总体 P99</th><th>前台 KV P99</th><th>有效吞吐</th><th>盘寿命</th><th>功耗</th><th>成本指数</th><th>UB 均延</th><th>MQSim 闪存读/写页</th></tr>
             </thead>
             <tbody>
-              <tr>
-                <td><code>baseline</code></td>
-                <td>207.7 ms</td>
-                <td>12.9 ms</td>
-                <td>2.8 GB/s</td>
-                <td>2.7 年</td>
-                <td>63 W</td>
-                <td>100</td>
-                <td>0.11 ms</td>
-                <td>35,830 / 19,120</td>
-              </tr>
-              <tr>
-                <td><code>cachegen_sigcomm24</code></td>
-                <td>65.9 ms</td>
-                <td>1.1 ms</td>
-                <td>6.6 GB/s</td>
-                <td>9.5 年</td>
-                <td>82 W</td>
-                <td>31</td>
-                <td>0.03 ms</td>
-                <td>13,713 / 8,156</td>
-              </tr>
-              <tr>
-                <td><code>mooncake_fast25</code></td>
-                <td>133.0 ms</td>
-                <td>1.2 ms</td>
-                <td>3.9 GB/s</td>
-                <td>3.8 年</td>
-                <td>229 W</td>
-                <td>155</td>
-                <td>0.03 ms</td>
-                <td>21,264 / 13,551</td>
-              </tr>
-              <tr class="hl-row">
-                <td><code>cachegen_plus_mooncake</code></td>
-                <td><strong>37.0 ms</strong></td>
-                <td><strong>1.0 ms</strong></td>
-                <td><strong>9.3 GB/s</strong></td>
-                <td><strong>13.5 年</strong></td>
-                <td>156 W</td>
-                <td>51</td>
-                <td><strong>0.01 ms</strong></td>
-                <td><strong>8,369 / 5,779</strong></td>
-              </tr>
+              <tr><td><code>baseline</code></td><td>207.7 ms</td><td>12.9 ms</td><td>2.8 GB/s</td><td>1.7 年</td><td>64 W</td><td>100</td><td>0.11 ms</td><td>35,830 / 19,120</td></tr>
+              <tr><td><code>cachegen_sigcomm24</code></td><td>65.9 ms</td><td>1.1 ms</td><td>6.6 GB/s</td><td>5.9 年</td><td>82 W</td><td>31</td><td>0.03 ms</td><td>13,713 / 8,156</td></tr>
+              <tr><td><code>mooncake_fast25</code></td><td>133.0 ms</td><td>1.2 ms</td><td>3.9 GB/s</td><td>2.3 年</td><td>229 W</td><td>155</td><td>0.03 ms</td><td>21,264 / 13,551</td></tr>
+              <tr class="hl-row"><td><code>cachegen_plus_mooncake</code></td><td><strong>37.0 ms</strong></td><td><strong>1.0 ms</strong></td><td><strong>9.3 GB/s</strong></td><td><strong>8.4 年</strong></td><td>156 W</td><td>51</td><td><strong>0.01 ms</strong></td><td><strong>8,369 / 5,779</strong></td></tr>
             </tbody>
           </table>
         </div>
-        <p style="font-size:12px; color:var(--muted); margin:6px 0 0;">
-          测试环境：单进程 <code>real_ns3_ub + real_MQSim(4-SSD)</code>，640 笔 Llama3-70B 8-GPU 突发请求，0 丢包，单次耗时 2.28 s，峰值内存 191 MB。
-        </p>
       </details>
     </section>
 
-    <!-- 5. ARCHITECTURE & BOUNDARIES (FOR ENGINEERS / REVIEWERS) -->
+    <!-- 5. ARCHITECTURE -->
     <section id="sec-arch">
-      <h2>5. 仿真平台是怎么搭起来的？（代码归属与仿真/公式边界）</h2>
+      <h2>5. 仿真平台架构与代码边界</h2>
       <p>
-        面向研发与评审同学，下图交代平台的技术实现边界：<strong>哪些是开源原生引擎一字未改，哪些是我们自己写的插件/桥接，哪些靠真实逐包/闪存事件仿真，哪些靠理论公式结算</strong>。
+        下图区分两类边界：（1）原生 <code>ns-3-ub</code> / <code>MQSim</code> 未改动模块 vs 本仓新增的桥接与插件；（2）真实离散事件仿真覆盖部分 vs 理论公式结算部分。
       </p>
 
       <div class="fig">
         <div class="fig-head">
-          <div class="fig-title">图 7：全链路技术架构与“真实仿真 vs 理论公式”边界图</div>
+          <div class="fig-title">图 7：全链路技术架构与仿真/公式边界</div>
           <div class="legend">
             <span class="leg"><span class="sw sw-native"></span>原生 ns-3-ub / MQSim（核心未改）</span>
             <span class="leg"><span class="sw sw-custom"></span>本仓新增（插件与桥接）</span>
@@ -799,56 +644,34 @@
       <div class="grid-2">
         <div>
           <pre class="tree">b-mqsim-ai-storage/
-├── README.md                       # 总览与一键复现指引
-├── spec/                           # 规范、文献调研与本汇报页
-│   ├── leadership_briefing.html    # 本页（单文件离线可用）
-│   ├── DESIGN_AND_LEADERBOARD.md   # 32G可行性、5维口径、30篇文献排序
-│   └── ADD_NEW_TECH.md             # 新论文/新技术接入规范
-└── sim-repo/                       # 可运行仿真仓
-    ├── patches/                    # MQSim 25行时钟步进补丁
-    ├── configs/ub_topo_4rail/      # 原生 ns-3-ub 4路100G交换拓扑
-    ├── configs/*.json              # 4 组对比配置
-    ├── src/
-    │   ├── types.h / plugins.h     # Llama3-70B 负载 + CacheGen/Mooncake
-    │   ├── mqsim_bridge.h/.cpp     # 4盘 MQSim 宏隔离桥接层
-    │   └── metrics.h               # 5 维结算与瓶颈归因
-    ├── ns3_ub_integration/
-    │   └── ub-mqsim-example.cc     # 真实 ns-3-ub + MQSim 单进程主入口
-    ├── papers/                     # 1 项方法 = 1 份详尽说明卡
-    └── scripts/run_all.sh          # 一键编译、全量跑榜与出图</pre>
+├── README.md
+├── spec/
+│   ├── leadership_briefing.html    # 本页：方案与机制说明
+│   ├── leaderboard_demo.html       # 独立页：30篇拆解 + 10+3 实跑天梯榜
+│   ├── DESIGN_AND_LEADERBOARD.md   # 32G可行性评估与5维规范
+│   └── ADD_NEW_TECH.md             # 新方法接入指南
+└── sim-repo/
+    ├── patches/                    # MQSim Engine 25行步进补丁
+    ├── configs/ub_topo_4rail/      # 4 交换机 4×100G UB 拓扑配置
+    ├── configs/*.json              # 14 组配置（1基线 + 10单项 + 3组合）
+    ├── src/                        # types / plugins / mqsim_bridge / metrics
+    ├── ns3_ub_integration/         # 真实 ns-3-ub + MQSim 单进程主程序
+    └── scripts/run_all.sh          # 一键编译运行全量配置并生成榜单</pre>
         </div>
         <div>
           <div class="table-wrap" style="margin-top:0;">
             <table>
-              <thead>
-                <tr><th>核心模块</th><th>状态</th><th>职责说明</th></tr>
-              </thead>
+              <thead><tr><th>模块</th><th>代码状态</th><th>仿真方式</th></tr></thead>
               <tbody>
-                <tr>
-                  <td><strong>UB 网络</strong><br/><code>ns-3-ub</code></td>
-                  <td><span class="tag tag-native">原生未改</span></td>
-                  <td>真实运行 5 层 UB 协议、4 交换机 VOQ、CBFC 流控、TPG 多路径与 VL 严格仲裁</td>
-                </tr>
-                <tr>
-                  <td><strong>4 盘 SSD</strong><br/><code>MQSim</code></td>
-                  <td><span class="tag tag-native">核心未改</span></td>
-                  <td>仅 <code>Engine</code> 加 25 行时钟步进；用 32 通道隔离分区模拟 4 块 3.84 TB TLC 盘</td>
-                </tr>
-                <tr>
-                  <td><strong>插件与桥接</strong><br/><code>plugins / bridge</code></td>
-                  <td><span class="tag tag-custom">本仓新增</span></td>
-                  <td>隔离两仓宏冲突，纳秒时钟同步；把新论文以插件钩子挂接进来</td>
-                </tr>
-                <tr>
-                  <td><strong>5 维账本</strong><br/><code>metrics.h</code></td>
-                  <td><span class="tag tag-formula">公式估算</span></td>
-                  <td>时延与吞吐取自实测；寿命、功耗、成本结合实测闪存写页与字节量核算</td>
-                </tr>
+                <tr><td><code>ns-3-ub</code></td><td><span class="tag tag-native">原生未改</span></td><td>完整 5 层 UB 协议、4 交换机 VOQ、CBFC 流控、TPG 多路径、VL 优先级</td></tr>
+                <tr><td><code>MQSim</code></td><td><span class="tag tag-native">核心未改</span></td><td>仅 <code>Engine</code> 加 25 行步进；32 通道隔离 4 块 3.84 TB TLC 盘</td></tr>
+                <tr><td><code>bridge / plugins</code></td><td><span class="tag tag-custom">本仓新增</span></td><td>隔离 <code>Simulator</code> 宏冲突，挂载 10 类插件与选盘/限流逻辑</td></tr>
+                <tr><td><code>metrics.h</code></td><td><span class="tag tag-formula">公式估算</span></td><td>基于实测字节与闪存读写页结算长期寿命、功耗与成本指数</td></tr>
               </tbody>
             </table>
           </div>
-          <div class="callout good" style="margin-bottom:0; font-size:13px;">
-            <strong>实测跑在普通笔记本上即可：</strong>单进程联跑真实 <code>ns-3-ub</code> + 4 盘 <code>MQSim</code>，单次仅 <strong>2 秒</strong>、内存 <strong>191 MB</strong>，执行 <code>bash sim-repo/scripts/run_all.sh</code> 即可十秒复现全榜。
+          <div class="callout" style="margin-bottom:0; font-size:13px;">
+            <strong>运行方式：</strong>在 <code>sim-repo/</code> 执行 <code>bash scripts/run_all.sh</code>，单机约 25–30 秒即可完成全部 14 组真实 <code>ns-3-ub + 4 盘 MQSim</code> 联合仿真并刷新天梯榜。
           </div>
         </div>
       </div>
@@ -856,11 +679,10 @@
 
     <!-- 6. NEXT -->
     <section id="sec-next">
-      <h2>6. 后续演进方向</h2>
+      <h2>6. 后续计划</h2>
       <ul>
-        <li><strong>已跑通</strong>：桌面机单进程联合运行真实 <code>ns-3-ub</code> 与真实 4 盘 <code>MQSim</code>，基准对齐 Llama3-70B 8 卡节点（Mooncake + MLPerf Storage v2.0 口径）。</li>
-        <li><strong>近期扩展</strong>：导入线上脱敏真实 Trace（如 Mooncake <code>conversation_trace.jsonl</code>）及 DeepSeek-V3 MoE 负载，并用内部实测 UB/SSD 参数校准锚点。</li>
-        <li><strong>持续打榜</strong>：人只负责看懂新论文原理、按 <code>spec/ADD_NEW_TECH.md</code> 写插件，批量消融和帕累托寻优交给 Agent 自动跑榜，陆续纳入错峰 GC（IODA）、延迟分层（Colloid）、近存计算与记忆插件。</li>
+        <li><strong>已落地</strong>：在桌面机单进程跑通真实 <code>ns-3-ub</code> + 4 盘 <code>MQSim</code>，并已实现 10 项代表工作与 3 项组合方法的实跑对比（见 <a href="leaderboard_demo.html" style="color:var(--native);">leaderboard_demo.html</a>）。</li>
+        <li><strong>下一步</strong>：接入线上脱敏推理 Trace（如 Mooncake <code>conversation_trace.jsonl</code>）与 MoE 负载，结合内部硬件参数完成基线校准，并继续把剩余 20 篇调研工作按需补充为可插拔模块。</li>
       </ul>
     </section>
   </main>
@@ -868,123 +690,92 @@
 
 <script>
 (function() {
-  // ==========================================================
-  // 1. Baseline 端到端交互时序图 (外行 15 秒看懂原始堵车机制)
-  // ==========================================================
+  // 1. Baseline 端到端请求时序图（按时间顺序客观呈现请求流向）
   function buildBaselineSequenceSvg() {
     const lanes = [
-      { x: 125, w: 186, title: "① 8 卡 AI 计算节点", sub: "GPU (Llama3-70B)", fill: "#fff7ed", stroke: "#9a3412" },
-      { x: 385, w: 196, title: "② UB 网络 (ns-3-ub)", sub: "Baseline: 仅 1 条单车道", fill: "#eef4fb", stroke: "#1d4e89" },
-      { x: 640, w: 186, title: "③ 存储节点入口", sub: "Baseline: 无内存热池", fill: "#f7f8fa", stroke: "#57606a" },
-      { x: 878, w: 186, title: "④ 4 块 SSD 闪存盘", sub: "MQSim: 写慢·GC 不可抢占", fill: "#eef4fb", stroke: "#1d4e89" }
+      { x: 125, w: 186, title: "① 8 卡计算节点", sub: "GPU (Llama3-70B)", fill: "#fff7ed", stroke: "#9a3412" },
+      { x: 385, w: 196, title: "② UB 网络 (ns-3-ub)", sub: "单路径 · 单优先级 FIFO", fill: "#eef4fb", stroke: "#1d4e89" },
+      { x: 640, w: 186, title: "③ 存储节点入口", sub: "无上层 DRAM 缓冲池", fill: "#f7f8fa", stroke: "#57606a" },
+      { x: 878, w: 186, title: "④ 4 块 SSD (MQSim)", sub: "静态轮询 · 常规乱序", fill: "#eef4fb", stroke: "#1d4e89" }
     ];
 
-    let s = `<svg viewBox="0 0 1000 508" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">`;
+    let s = `<svg viewBox="0 0 1000 478" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">`;
     s += `<defs>
-      <marker id="arr_blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#1d4e89"/></marker>
-      <marker id="arr_org"  viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#c2410c"/></marker>
-      <marker id="arr_gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#64748b"/></marker>
+      <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#1d4e89"/></marker>
+      <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#9a3412"/></marker>
+      <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#64748b"/></marker>
     </defs>`;
 
-    // Time axis label on far left
-    s += `<line x1="18" y1="74" x2="18" y2="444" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#arr_gray)"/>`;
-    s += `<text x="12" y="255" text-anchor="middle" font-size="11" font-weight="700" fill="#64748b" transform="rotate(-90 12 255)">时间从上往下推进</text>`;
+    s += `<line x1="18" y1="74" x2="18" y2="450" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#ag)"/>`;
+    s += `<text x="12" y="255" text-anchor="middle" font-size="11" font-weight="700" fill="#64748b" transform="rotate(-90 12 255)">时间推进</text>`;
 
-    // Swimlane headers + vertical dashed lifelines
     lanes.forEach(l => {
-      s += `<rect x="${l.x - l.w/2}" y="10" width="${l.w}" height="46" rx="4" fill="${l.fill}" stroke="${l.stroke}" stroke-width="1.6"/>`;
+      s += `<rect x="${l.x - l.w/2}" y="10" width="${l.w}" height="46" rx="4" fill="${l.fill}" stroke="${l.stroke}" stroke-width="1.5"/>`;
       s += `<text x="${l.x}" y="29" text-anchor="middle" font-size="12" font-weight="700" fill="${l.stroke}">${l.title}</text>`;
       s += `<text x="${l.x}" y="47" text-anchor="middle" font-size="10.5" fill="#57606a">${l.sub}</text>`;
-      s += `<line x1="${l.x}" y1="56" x2="${l.x}" y2="458" stroke="#cbd5e1" stroke-width="1.4" stroke-dasharray="5,4"/>`;
+      s += `<line x1="${l.x}" y1="56" x2="${l.x}" y2="462" stroke="#cbd5e1" stroke-width="1.4" stroke-dasharray="5,4"/>`;
     });
 
-    // Helper for red bottleneck badge
-    function badge(x, y, txt) {
-      const w = txt.length * 10.5 + 16;
-      return `<rect x="${x - w/2}" y="${y - 11}" width="${w}" height="20" rx="10" fill="#c02626"/>
-              <text x="${x}" y="${y + 3}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">${txt}</text>`;
-    }
+    // Step 1: Background Write
+    s += `<line x1="125" y1="86" x2="378" y2="86" stroke="#9a3412" stroke-width="2" marker-end="url(#ao)"/>`;
+    s += `<text x="252" y="79" text-anchor="middle" font-size="11" font-weight="600" fill="#9a3412">1. 发送后台 Checkpoint 写（原始块）</text>`;
 
-    // --- 1. Background Checkpoint Write (Orange) ---
-    s += `<line x1="125" y1="84" x2="378" y2="84" stroke="#c2410c" stroke-width="2.2" marker-end="url(#arr_org)"/>`;
-    s += `<text x="252" y="77" text-anchor="middle" font-size="11" font-weight="700" fill="#c2410c">① 后台发大块存档写（未压缩）</text>`;
+    s += `<rect x="352" y="86" width="66" height="44" rx="3" fill="#ffedd5" stroke="#9a3412" stroke-width="1.3"/>`;
+    s += `<text x="385" y="106" text-anchor="middle" font-size="10" font-weight="600" fill="#9a3412">单路转发</text>`;
+    s += `<text x="385" y="121" text-anchor="middle" font-size="9.5" fill="#9a3412">占用链路上行</text>`;
 
-    // Single lane busy block on UB
-    s += `<rect x="355" y="84" width="60" height="48" rx="3" fill="#ffedd5" stroke="#c2410c" stroke-width="1.4"/>`;
-    s += `<text x="385" y="105" text-anchor="middle" font-size="10" font-weight="700" fill="#9a3412">大货车</text>`;
-    s += `<text x="385" y="120" text-anchor="middle" font-size="10" fill="#9a3412">占满单路</text>`;
+    s += `<line x1="418" y1="126" x2="870" y2="126" stroke="#9a3412" stroke-width="2" marker-end="url(#ao)"/>`;
+    s += `<text x="640" y="119" text-anchor="middle" font-size="10.5" fill="#9a3412">路由至对应 SSD 写队列</text>`;
 
-    s += `<line x1="415" y1="126" x2="870" y2="126" stroke="#c2410c" stroke-width="2" marker-end="url(#arr_org)"/>`;
-    s += `<text x="640" y="119" text-anchor="middle" font-size="10.8" font-weight="700" fill="#c2410c">直接穿透写进 SSD 盘</text>`;
+    s += `<rect x="836" y="128" width="84" height="114" rx="3" fill="#ffedd5" stroke="#9a3412" stroke-width="1.4"/>`;
+    s += `<text x="878" y="156" text-anchor="middle" font-size="10.5" font-weight="600" fill="#9a3412">NAND 编程</text>`;
+    s += `<text x="878" y="174" text-anchor="middle" font-size="10" fill="#9a3412">及后台 GC</text>`;
+    s += `<text x="878" y="196" text-anchor="middle" font-size="9.5" fill="#57606a">(写/擦周期较长</text>`;
+    s += `<text x="878" y="211" text-anchor="middle" font-size="9.5" fill="#57606a">且不可抢占)</text>`;
 
-    // Tall SSD write + GC block
-    s += `<rect x="836" y="128" width="84" height="122" rx="3" fill="#ffedd5" stroke="#c2410c" stroke-width="1.6"/>`;
-    s += `<text x="878" y="152" text-anchor="middle" font-size="10.8" font-weight="700" fill="#9a3412">SSD 写闪存</text>`;
-    s += `<text x="878" y="170" text-anchor="middle" font-size="10.2" fill="#9a3412">+ 垃圾整理(GC)</text>`;
-    s += `<text x="878" y="192" text-anchor="middle" font-size="10" fill="#c02626" font-weight="700">慢十倍且</text>`;
-    s += `<text x="878" y="207" text-anchor="middle" font-size="10" fill="#c02626" font-weight="700">不可打断！</text>`;
-    s += `<text x="878" y="232" text-anchor="middle" font-size="9.5" fill="#9a3412">同时损耗盘寿命</text>`;
+    // Step 2: Foreground Read
+    s += `<rect x="103" y="114" width="44" height="62" rx="3" fill="#dcfce7" stroke="#166534" stroke-width="1.4"/>`;
+    s += `<text x="125" y="139" text-anchor="middle" font-size="9.8" font-weight="600" fill="#166534">本地计算</text>`;
+    s += `<text x="125" y="155" text-anchor="middle" font-size="9.5" fill="#166534">(掩盖窗)</text>`;
 
-    // --- 2. Foreground Urgent KV Read (Blue) ---
-    // GPU mask window (green)
-    s += `<rect x="103" y="114" width="44" height="62" rx="3" fill="#dcfce7" stroke="#166534" stroke-width="1.5"/>`;
-    s += `<text x="125" y="138" text-anchor="middle" font-size="9.8" font-weight="700" fill="#166534">边算边等</text>`;
-    s += `<text x="125" y="154" text-anchor="middle" font-size="9.5" fill="#166534">(掩盖窗)</text>`;
+    s += `<line x1="147" y1="122" x2="346" y2="122" stroke="#1d4e89" stroke-width="2" marker-end="url(#ab)"/>`;
+    s += `<text x="248" y="115" text-anchor="middle" font-size="11" font-weight="600" fill="#1d4e89">2. 发起前台 KV-Cache 读</text>`;
 
-    s += `<line x1="147" y1="122" x2="348" y2="122" stroke="#1d4e89" stroke-width="2.2" marker-end="url(#arr_blue)"/>`;
-    s += `<text x="248" y="115" text-anchor="middle" font-size="11" font-weight="700" fill="#1d4e89">② 前台急读 KV 草稿</text>`;
+    s += `<rect x="348" y="134" width="74" height="48" rx="3" fill="#eef4fb" stroke="#1d4e89" stroke-width="1.4"/>`;
+    s += `<text x="385" y="154" text-anchor="middle" font-size="10" font-weight="600" fill="#1d4e89">队列等待</text>`;
+    s += `<text x="385" y="170" text-anchor="middle" font-size="9.5" fill="#57606a">同队列顺序转发</text>`;
 
-    // UB Queue wait block (Red)
-    s += `<rect x="348" y="136" width="74" height="52" rx="3" fill="#fef2f2" stroke="#c02626" stroke-width="1.8"/>`;
-    s += `<text x="385" y="157" text-anchor="middle" font-size="10.2" font-weight="700" fill="#c02626">单路死等</text>`;
-    s += `<text x="385" y="173" text-anchor="middle" font-size="9.8" fill="#991b1b">急车无法插队</text>`;
+    s += `<line x1="422" y1="184" x2="594" y2="184" stroke="#1d4e89" stroke-width="2" marker-end="url(#ab)"/>`;
+    s += `<rect x="598" y="168" width="84" height="44" rx="3" fill="#f3f4f6" stroke="#64748b" stroke-width="1.3" stroke-dasharray="4,2"/>`;
+    s += `<text x="640" y="187" text-anchor="middle" font-size="10" font-weight="600" fill="#374151">透传下发</text>`;
+    s += `<text x="640" y="203" text-anchor="middle" font-size="9.5" fill="#57606a">无上层缓存层</text>`;
 
-    // Forward to storage node
-    s += `<line x1="422" y1="188" x2="594" y2="188" stroke="#1d4e89" stroke-width="2" marker-end="url(#arr_blue)"/>`;
-    s += `<rect x="598" y="174" width="84" height="44" rx="3" fill="#f3f4f6" stroke="#64748b" stroke-width="1.4" stroke-dasharray="4,2"/>`;
-    s += `<text x="640" y="193" text-anchor="middle" font-size="10" font-weight="700" fill="#374151">无 DRAM 热池</text>`;
-    s += `<text x="640" y="209" text-anchor="middle" font-size="9.8" fill="#57606a">被迫去翻盘</text>`;
+    s += `<line x1="682" y1="204" x2="832" y2="204" stroke="#1d4e89" stroke-width="2" marker-end="url(#ab)"/>`;
+    s += `<rect x="836" y="248" width="84" height="66" rx="3" fill="#eef4fb" stroke="#1d4e89" stroke-width="1.5"/>`;
+    s += `<text x="878" y="269" text-anchor="middle" font-size="10" font-weight="600" fill="#1d4e89">排队并读 NAND</text>`;
+    s += `<text x="878" y="286" text-anchor="middle" font-size="9.5" fill="#57606a">等待前序操作结束</text>`;
+    s += `<text x="878" y="302" text-anchor="middle" font-size="9.5" fill="#57606a">读出完整数据块</text>`;
 
-    // Enter SSD and get blocked by Write/GC!
-    s += `<line x1="682" y1="208" x2="832" y2="208" stroke="#1d4e89" stroke-width="2" marker-end="url(#arr_blue)"/>`;
-    s += `<rect x="836" y="254" width="84" height="64" rx="3" fill="#fef2f2" stroke="#c02626" stroke-width="1.8"/>`;
-    s += `<text x="878" y="274" text-anchor="middle" font-size="10.2" font-weight="700" fill="#c02626">被写/GC 堵住</text>`;
-    s += `<text x="878" y="290" text-anchor="middle" font-size="9.8" fill="#991b1b">苦等让路后</text>`;
-    s += `<text x="878" y="306" text-anchor="middle" font-size="9.8" fill="#991b1b">再读大块闪存</text>`;
+    // GPU waiting window
+    s += `<rect x="95" y="180" width="60" height="222" rx="4" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.8"/>`;
+    s += `<text x="125" y="266" text-anchor="middle" font-size="11.5" font-weight="700" fill="#b91c1c">GPU 等待</text>`;
+    s += `<text x="125" y="286" text-anchor="middle" font-size="9.8" fill="#991b1b">超出掩盖窗</text>`;
+    s += `<text x="125" y="302" text-anchor="middle" font-size="9.8" fill="#991b1b">数据未返回</text>`;
+    s += `<text x="125" y="318" text-anchor="middle" font-size="9.8" fill="#991b1b">计入空转占比</text>`;
 
-    // --- 3. GPU STALL ZONE (Huge red block on Lane 0!) ---
-    s += `<rect x="93" y="180" width="64" height="222" rx="4" fill="#fef2f2" stroke="#c02626" stroke-width="2.2"/>`;
-    s += `<text x="125" y="246" text-anchor="middle" font-size="12" font-weight="700" fill="#c02626">GPU</text>`;
-    s += `<text x="125" y="266" text-anchor="middle" font-size="12" font-weight="700" fill="#c02626">停工空转</text>`;
-    s += `<text x="125" y="292" text-anchor="middle" font-size="10" fill="#991b1b">手头活算完了</text>`;
-    s += `<text x="125" y="308" text-anchor="middle" font-size="10" fill="#991b1b">草稿还没回来</text>`;
-    s += `<text x="125" y="328" text-anchor="middle" font-size="10" font-weight="700" fill="#c02626">昂贵算力</text>`;
-    s += `<text x="125" y="344" text-anchor="middle" font-size="10" font-weight="700" fill="#c02626">白白浪费！</text>`;
+    // Step 3: Return path
+    s += `<line x1="836" y1="322" x2="424" y2="322" stroke="#1d4e89" stroke-width="2" marker-end="url(#ab)"/>`;
+    s += `<text x="640" y="314" text-anchor="middle" font-size="10.8" font-weight="600" fill="#1d4e89">3. 存储节点经 UB 回传读取数据</text>`;
 
-    // --- 4. Huge Uncompressed Reply returns slowly via single lane ---
-    s += `<line x1="836" y1="322" x2="424" y2="322" stroke="#1d4e89" stroke-width="2.2" marker-end="url(#arr_blue)"/>`;
-    s += `<text x="640" y="314" text-anchor="middle" font-size="11" font-weight="700" fill="#1d4e89">③ 读出原始大块 KV，沿单车道缓慢传回</text>`;
+    s += `<rect x="352" y="326" width="66" height="68" rx="3" fill="#dbeafe" stroke="#1d4e89" stroke-width="1.4"/>`;
+    s += `<text x="385" y="356" text-anchor="middle" font-size="10" font-weight="600" fill="#1d4e89">单路回传</text>`;
+    s += `<text x="385" y="372" text-anchor="middle" font-size="9.5" fill="#57606a">原始块大小</text>`;
 
-    s += `<rect x="350" y="326" width="70" height="68" rx="3" fill="#dbeafe" stroke="#1d4e89" stroke-width="1.6"/>`;
-    s += `<text x="385" y="352" text-anchor="middle" font-size="10.2" font-weight="700" fill="#1d4e89">大包串行</text>`;
-    s += `<text x="385" y="368" text-anchor="middle" font-size="10" fill="#1d4e89">走单车道</text>`;
-    s += `<text x="385" y="384" text-anchor="middle" font-size="9.5" fill="#c02626">未压缩占满</text>`;
+    s += `<line x1="352" y1="402" x2="158" y2="402" stroke="#1d4e89" stroke-width="2" marker-end="url(#ab)"/>`;
+    s += `<text x="255" y="395" text-anchor="middle" font-size="11" font-weight="600" fill="#1d4e89">4. 数据送达 GPU</text>`;
 
-    s += `<line x1="350" y1="402" x2="159" y2="402" stroke="#1d4e89" stroke-width="2.2" marker-end="url(#arr_blue)"/>`;
-    s += `<text x="255" y="395" text-anchor="middle" font-size="11" font-weight="700" fill="#1d4e89">④ 终于收到草稿！</text>`;
-
-    // GPU resumes
-    s += `<rect x="103" y="406" width="44" height="38" rx="3" fill="#dcfce7" stroke="#166534" stroke-width="1.5"/>`;
-    s += `<text x="125" y="429" text-anchor="middle" font-size="10" font-weight="700" fill="#166534">恢复计算</text>`;
-
-    // Place 3 numbered bottleneck badges right next to the 3 pain points
-    s += badge(250, 355, "病根 ① 货太胖(没压缩)");
-    s += badge(495, 160, "病根 ② 单车道无优先");
-    s += badge(762, 268, "病根 ③ 无热池·写堵读");
-
-    // Bottom bar
-    s += `<rect x="28" y="466" width="944" height="32" rx="4" fill="#fef2f2" stroke="#fecaca" stroke-width="1.2"/>`;
-    s += `<text x="500" y="486" text-anchor="middle" font-size="11.5" font-weight="700" fill="#991b1b">看懂这张图就懂了全部：后面三个工作，本质就是在分别拆除上面的【病根 ①】【病根 ②】【病根 ③】！</text>`;
+    s += `<rect x="103" y="406" width="44" height="38" rx="3" fill="#dcfce7" stroke="#166534" stroke-width="1.4"/>`;
+    s += `<text x="125" y="429" text-anchor="middle" font-size="10" font-weight="600" fill="#166534">继续计算</text>`;
 
     s += `</svg>`;
     return s;
@@ -992,99 +783,92 @@
 
   document.getElementById("svg-baseline-seq").innerHTML = buildBaselineSequenceSvg();
 
-  // ==========================================================
-  // 2. 单笔请求耗时泳道前后对比图 (Before vs After)
-  // ==========================================================
+  // 2. 耗时前后对比条
   function buildTimelineCompare(kind) {
-    // Shared visual scale: x=150..930 (width 780); GPU mask line at x=330 (180px)
     const x0 = 152, maskX = 335;
-    let rows = [];
-    let note = "";
-
     const baseRow = {
-      label: "Baseline（改造前）",
+      label: "Baseline",
       segs: [
-        { w: 72,  txt: "单路排队", fill: "#fed7aa", stroke: "#c2410c", color: "#9a3412" },
-        { w: 460, txt: "穿透慢盘：被写/GC 堵住 + 读大块闪存", fill: "#fecaca", stroke: "#c02626", color: "#991b1b" },
-        { w: 96,  txt: "大包慢回传", fill: "#dbeafe", stroke: "#1d4e89", color: "#1d4e89" }
+        { w: 72,  txt: "UB 单路", fill: "#fed7aa", stroke: "#9a3412", color: "#9a3412" },
+        { w: 460, txt: "SSD 队列等待 + NAND 读写 / GC", fill: "#fecaca", stroke: "#b91c1c", color: "#991b1b" },
+        { w: 96,  txt: "UB 回传", fill: "#dbeafe", stroke: "#1d4e89", color: "#1d4e89" }
       ],
-      tail: "严重超线 → GPU 大量停工空转"
+      tail: "超出掩盖窗，产生 GPU 等待"
     };
 
+    let rows = [];
     if (kind === "cachegen") {
       rows = [
         baseRow,
         {
-          label: "CacheGen（改造后）",
+          label: "CacheGen",
           segs: [
             { w: 26,  txt: "压", fill: "#e9d5ff", stroke: "#6b21a8", color: "#6b21a8" },
             { w: 24,  txt: "网", fill: "#dbeafe", stroke: "#1d4e89", color: "#1d4e89" },
-            { w: 112, txt: "小包进盘大幅减压", fill: "#dcfce7", stroke: "#166534", color: "#166534" }
+            { w: 112, txt: "压缩后盘读写量缩减", fill: "#dcfce7", stroke: "#166534", color: "#166534" }
           ],
-          tail: "回到掩盖窗内！前台零空转，且大幅省盘"
+          tail: "前台读落入掩盖窗内"
         }
       ];
     } else if (kind === "mooncake") {
       rows = [
         baseRow,
         {
-          label: "Mooncake 热读命中",
+          label: "Mooncake (热命中)",
           segs: [
             { w: 24, txt: "热池", fill: "#dcfce7", stroke: "#166534", color: "#166534" },
             { w: 26, txt: "4路", fill: "#bfdbfe", stroke: "#1d4e89", color: "#1d4e89" }
           ],
-          tail: "过半热 KV 直接跳过 SSD 秒回！"
+          tail: "命中 DRAM 池，跳过 SSD"
         },
         {
-          label: "Mooncake 温冷未中",
+          label: "Mooncake (未命中)",
           segs: [
             { w: 24,  txt: "4路", fill: "#bfdbfe", stroke: "#1d4e89", color: "#1d4e89" },
-            { w: 138, txt: "急件插队 + 暂停 GC 读盘", fill: "#dcfce7", stroke: "#166534", color: "#166534" }
+            { w: 138, txt: "优先队列 + 可抢占 GC 读盘", fill: "#dcfce7", stroke: "#166534", color: "#166534" }
           ],
-          tail: "不堵前台；但未压缩把昂贵 DRAM 塞满（贵且费电）"
+          tail: "前台读受高优保护，但 DRAM 占用大"
         }
       ];
     } else {
       rows = [
         baseRow,
         {
-          label: "双融合（热读命中）",
+          label: "双融合 (热命中)",
           segs: [
             { w: 20, txt: "压", fill: "#e9d5ff", stroke: "#6b21a8", color: "#6b21a8" },
             { w: 18, txt: "池", fill: "#dcfce7", stroke: "#166534", color: "#166534" },
             { w: 16, txt: "网", fill: "#bfdbfe", stroke: "#1d4e89", color: "#1d4e89" }
           ],
-          tail: "最快秒回 + DRAM 池体积同步缩小一大半！"
+          tail: "热读最快，且 DRAM 占用同步缩减"
         },
         {
-          label: "双融合（温冷未中）",
+          label: "双融合 (未命中)",
           segs: [
             { w: 20, txt: "压", fill: "#e9d5ff", stroke: "#6b21a8", color: "#6b21a8" },
-            { w: 96, txt: "小包插队读盘", fill: "#dcfce7", stroke: "#166534", color: "#166534" },
+            { w: 96, txt: "压缩态优先读盘", fill: "#dcfce7", stroke: "#166534", color: "#166534" },
             { w: 16, txt: "网", fill: "#bfdbfe", stroke: "#1d4e89", color: "#1d4e89" }
           ],
-          tail: "落盘量砍到基线约 1/4，盘寿命暴涨！"
+          tail: "温冷落盘读写量大幅降低"
         }
       ];
     }
 
     const h = 34 + rows.length * 36;
     let svg = `<svg viewBox="0 0 960 ${h}" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" style="border:1px solid #eaeef2;background:#fafafa;border-radius:4px;">`;
-
-    // GPU mask vertical threshold line
-    svg += `<line x1="${maskX}" y1="18" x2="${maskX}" y2="${h - 8}" stroke="#166534" stroke-width="1.6" stroke-dasharray="4,3"/>`;
-    svg += `<text x="${maskX}" y="13" text-anchor="middle" font-size="10.5" font-weight="700" fill="#166534">← GPU 边算边等掩盖线（在此线左侧完工 = GPU 零空转）</text>`;
+    svg += `<line x1="${maskX}" y1="18" x2="${maskX}" y2="${h - 8}" stroke="#166534" stroke-width="1.5" stroke-dasharray="4,3"/>`;
+    svg += `<text x="${maskX}" y="13" text-anchor="middle" font-size="10.5" font-weight="600" fill="#166534">← GPU 计算掩盖窗口边界</text>`;
 
     rows.forEach((row, idx) => {
       const y = 26 + idx * 36;
-      svg += `<text x="${x0 - 10}" y="${y + 17}" text-anchor="end" font-size="11.5" font-weight="700" fill="${idx === 0 ? '#57606a' : '#1f2328'}">${row.label}</text>`;
+      svg += `<text x="${x0 - 10}" y="${y + 17}" text-anchor="end" font-size="11.5" font-weight="600" fill="${idx === 0 ? '#57606a' : '#1f2328'}">${row.label}</text>`;
       let cx = x0;
       row.segs.forEach(sg => {
         svg += `<rect x="${cx}" y="${y + 2}" width="${sg.w}" height="22" rx="3" fill="${sg.fill}" stroke="${sg.stroke}" stroke-width="1.2"/>`;
-        svg += `<text x="${cx + sg.w/2}" y="${y + 17}" text-anchor="middle" font-size="10.2" font-weight="700" fill="${sg.color}">${sg.txt}</text>`;
+        svg += `<text x="${cx + sg.w/2}" y="${y + 17}" text-anchor="middle" font-size="10.2" font-weight="600" fill="${sg.color}">${sg.txt}</text>`;
         cx += sg.w + 3;
       });
-      svg += `<text x="${cx + 6}" y="${y + 17}" font-size="11" font-weight="600" fill="${idx === 0 ? '#c02626' : '#166534'}">${row.tail}</text>`;
+      svg += `<text x="${cx + 6}" y="${y + 17}" font-size="11" fill="${idx === 0 ? '#b91c1c' : '#166534'}">${row.tail}</text>`;
     });
 
     svg += `</svg>`;
@@ -1095,9 +879,7 @@
   document.getElementById("tl-mooncake").innerHTML = buildTimelineCompare("mooncake");
   document.getElementById("tl-combined").innerHTML = buildTimelineCompare("combined");
 
-  // ==========================================================
-  // 3. 统一模块架构与逐方法红框改动流程图
-  // ==========================================================
+  // 3. 模块架构与改动定位图
   function buildPipelineSvg(mode) {
     const isMaster   = mode === "master";
     const isBase     = mode === "baseline";
@@ -1109,7 +891,7 @@
       nativeFill: "#eef4fb", nativeStroke: "#1d4e89", nativeText: "#1d4e89",
       customFill: "#fff7ed", customStroke: "#9a3412", customText: "#9a3412",
       formFill:   "#f3f4f6", formStroke:   "#4b5563", formText:   "#374151",
-      modFill:    "#fef2f2", modStroke:    "#c02626", modText:    "#991b1b",
+      modFill:    "#fef2f2", modStroke:    "#b91c1c", modText:    "#991b1b",
       dimFill:    "#f9fafb", dimStroke:    "#cbd5e1", dimText:    "#64748b"
     };
 
@@ -1130,78 +912,78 @@
     }
 
     const n1 = {
-      title: "1. AI 计算节点",
-      badge: "8 卡 Llama3-70B",
+      title: "1. 计算节点负载",
+      badge: "Llama3-70B · 8 卡",
       lines: isMaster
-        ? ["8 卡同步发前台 KV 读", "叠加后台 Checkpoint 写", "记录 GPU 等数据空转"]
-        : ["8 卡同时算大模型", "前台急读 KV 草稿", "后台写大块进度存档"]
+        ? ["生成混合读写请求流", "给定块大小与掩盖窗口", "统计 GPU 等待占比"]
+        : ["8 卡同步突发下发", "70% 前台 KV 读", "20% 写 + 10% 校验读"]
     };
 
     const n2 = {
-      title: "2. 端侧调度插件",
-      badge: (isCacheGen || isCombined) ? "改动: 治病根 ①" : "钩子层",
+      title: "2. 端侧插件层",
+      badge: (isCacheGen || isCombined) ? "改动: 启用压缩" : "插件钩子",
       lines: isMaster
-        ? ["挂载压缩等端侧插件", "真实改写传输与落盘包长", "注入编解码排队时延"]
+        ? ["挂载压缩/合并等插件", "改写网络与落盘字节数", "注入编解码处理时延"]
         : isBase
-        ? ["无端侧压缩优化", "按原始大块直接发送", "无编解码耗时"]
+        ? ["未启用端侧插件", "按原始块大小直接传输", "编解码耗时为 0"]
         : isCacheGen
-        ? ["开启 CacheGen 熵压缩", "看 UB 拥塞动态切高档", "货物压瘦至约 1/3"]
+        ? ["启用 CacheGen 熵压缩", "读取 UB 队列拥塞切档", "载荷缩至原体积约 28%"]
         : isMooncake
-        ? ["未开启端侧压缩", "保持原始大体积外发", "（未治病根 ①）"]
-        : ["① 先用 CacheGen 压瘦", "数据缩至约 1/3 再外发", "先治病根 ① 再进下游"]
+        ? ["未启用压缩插件", "按原始块大小传输", ""]
+        : ["先执行 CacheGen 压缩", "载荷缩至约 28% 再外发", "为下游热池与盘减负"]
     };
 
     const n3 = {
       title: "3. UB 网络 (ns-3-ub)",
-      badge: (isMooncake || isCombined) ? "改动: 治病根 ②" : "真实包级仿真",
+      badge: (isMooncake || isCombined) ? "改动: 4路+VL优先" : "真实逐包仿真",
       lines: isMaster
-        ? ["原生 5 层 UB 协议未改", "4 交换机 VOQ + CBFC", "支持 TPG 多路与 VL 仲裁"]
+        ? ["原生 5 层 UB 协议栈", "4 交换机 VOQ + CBFC", "支持 TPG 多路与 VL 仲裁"]
         : isBase
-        ? ["仅走 1 条单车道", "急读与大块写同队排队", "极易发生队头阻塞"]
+        ? ["单路径 100G 传输", "单一优先级 FIFO", "无多路径切分"]
         : isCacheGen
-        ? ["单车道配置保持不变", "因包体变瘦，排队骤降", "实时向端侧反馈队列深度"]
-        : ["扩成 4 路并行条带(TPG)", "前台读走高优 VL 专道", "彻底消除写堵读"]
+        ? ["保持单路径配置不变", "传输包长自动缩减", "向插件提供实时队列深度"]
+        : ["启用 4 路 TPG 多路径", "前台 KV 走高优 VL 1", "后台写/冷读走 VL 7"]
     };
 
     const n4 = {
-      title: "4. 存储入口与热池",
-      badge: (isMooncake || isCombined) ? "改动: 治病根 ③" : "事件桥接",
+      title: "4. 存储入口与桥接",
+      badge: (isMooncake || isCombined) ? "改动: 增加热内存池" : "事件桥接",
       lines: isMaster
-        ? ["热前缀 DRAM 池分流", "隔离 MQSim 宏并同步时钟", "按块切分下发 4 盘队列"]
+        ? ["热内存池命中判定", "隔离 MQSim 宏并同步时钟", "选盘调度与 NVMe 切分"]
         : isBase
-        ? ["无上层 DRAM 内存热池", "100% 请求穿透去翻盘", "轮询分发至 4 块 SSD"]
+        ? ["无上层 DRAM 内存池", "所有请求直接发往 SSD", "静态轮询分配至 4 盘"]
         : isCacheGen
-        ? ["无上层 DRAM 内存热池", "压缩小包直入 4 块 SSD", "下发盘侧命令大减"]
+        ? ["无上层 DRAM 内存池", "压缩请求直接发往 SSD", "下发子命令数同步减少"]
         : isMooncake
-        ? ["盘前加 DRAM 热内存池", "热门草稿直接秒回跳过盘", "但原始大块占满内存"]
-        : ["② 压缩态进 DRAM 热池", "热草稿直接秒回跳过盘", "DRAM 占位同步缩一大半"]
+        ? ["新增 512GB DRAM 热池", "热门 KV 读命中直接返回", "吸收部分短期写缓冲"]
+        : ["压缩态进入 DRAM 热池", "热读命中直接返回", "DRAM 空间占用同步缩减"]
     };
 
     const n5 = {
       title: "5. 4 盘池 (MQSim)",
-      badge: (isMooncake || isCombined) ? "配置: 治病根 ③" : "真实介质仿真",
+      badge: (isMooncake || isCombined) ? "配置: 优队列+GC" : "真实介质仿真",
       lines: isMaster
-        ? ["原生 FTL/缓存/NAND 未改", "32 通道隔离 4 块 TLC 盘", "统计真实闪存读写与擦除"]
+        ? ["原生 FTL/缓存/NAND", "32 通道隔离 4 块 TLC 盘", "统计真实闪存读写与擦除"]
         : isBase
-        ? ["4 块 TLC 常规乱序调度", "禁急件插队 · 禁暂停 GC", "写/擦严重阻塞前台读"]
+        ? ["4 盘 TLC 常规乱序调度", "关闭优先级队列", "关闭可抢占 GC"]
         : isCacheGen
-        ? ["硬盘调度配置保持不变", "进入盘的数据量砍掉 2/3", "闪存读写与写放大骤降"]
+        ? ["MQSim 配置保持不变", "入盘数据量显著下降", "闪存读写页数同步减少"]
         : isMooncake
-        ? ["开启盘内急件优先插队", "开启可暂停后台 GC", "温冷读不再被写擦卡死"]
-        : ["急件插队 + 可暂停 GC", "仅少量压缩温冷数据落盘", "闪存读写压至基线 1/4"]
+        ? ["开启优先级乱序队列", "开启可抢占后台 GC", "温冷流量入盘压力减小"]
+        : ["优先级队列 + 可抢占 GC", "仅少量压缩温冷数据入盘", "闪存读写页显著压低"]
     };
 
     const n6 = {
-      title: "6. 5 维天梯榜结算层 (metrics.h + 帕累托自动定级)  [理论公式估算区]",
+      title: "6. 5 维指标结算层 (src/metrics.h + update_leaderboard.py)  [理论公式区]",
       text: isMaster
-        ? "时延与有效吞吐直接取自双引擎实测   |   盘寿命(依 MQSim 写页与 WAF)、全链路功耗(静态+动态能耗)、介质成本(容量占位)由公式统一核算"
+        ? "时延与吞吐取自双引擎实测   |   盘寿命(依实测写页与 WAF)、功耗(静态+动态能耗)、成本指数(介质占位+BOM)由公式统一结算"
         : isBase
-        ? "基线锚点：三大病根同时存在，GPU 严重空转、盘消耗快，作为 5 维雷达图参照基准。"
+        ? "基线输出：作为 5 维雷达图和帕累托比较的统一基准点。"
         : isCacheGen
-        ? "账本联动：仅加少量编解码电费，SSD 空间成本与写入大减  =>  省钱省电前沿最优。"
+        ? "结算更新：计入 GPU 编解码功耗与算力成本，并按压缩比缩减 SSD 空间成本。"
         : isMooncake
-        ? "账本联动：如实计入大容量 DRAM 刷新电费与高采购成本  =>  性能好但太贵太费电，被融合方案全面支配。"
-        : "账本联动：DRAM 池与 SSD 占位随压缩同步缩小  =>  时延/吞吐/寿命全场第一，成本反低于基线一半。"
+        ? "结算更新：累加 512 GB DRAM 热池静态刷新功耗与内存采购成本。"
+        : "结算更新：DRAM 热池与 SSD 占位均按压缩比缩减，兼顾低时延与较低成本。"
     };
 
     const nodes = [
@@ -1215,12 +997,8 @@
     const uid = "p_" + mode;
     let svg = `<svg viewBox="0 0 1040 242" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">`;
     svg += `<defs>
-      <marker id="a_${uid}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-        <path d="M0 1 L10 5 L0 9 z" fill="#475569"/>
-      </marker>
-      <marker id="ag_${uid}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-        <path d="M0 1 L10 5 L0 9 z" fill="#166534"/>
-      </marker>
+      <marker id="a_${uid}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#475569"/></marker>
+      <marker id="ag_${uid}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#166534"/></marker>
     </defs>`;
 
     svg += `<rect x="6" y="6" width="1028" height="154" rx="4" fill="#fafafa" stroke="#d8dee4" stroke-width="1"/>`;
@@ -1244,8 +1022,8 @@
     });
 
     if (isMooncake || isCombined) {
-      svg += `<path d="M 724 137 L 724 152 L 515 152 L 515 139" fill="none" stroke="#c02626" stroke-width="1.8" stroke-dasharray="3,2" marker-end="url(#a_${uid})"/>`;
-      svg += `<text x="620" y="149" text-anchor="middle" font-size="10" font-weight="700" fill="#c02626">热门 KV 命中 DRAM 内存池直接秒回（跳过慢速 SSD）</text>`;
+      svg += `<path d="M 724 137 L 724 152 L 515 152 L 515 139" fill="none" stroke="#b91c1c" stroke-width="1.8" stroke-dasharray="3,2" marker-end="url(#a_${uid})"/>`;
+      svg += `<text x="620" y="149" text-anchor="middle" font-size="10" font-weight="600" fill="#b91c1c">热 KV 命中 DRAM 内存池直接回传（旁路 SSD）</text>`;
     }
 
     const fStroke = (isCacheGen || isMooncake || isCombined) ? C.modStroke : C.formStroke;
@@ -1267,66 +1045,32 @@
   document.getElementById("svg-combined").innerHTML = buildPipelineSvg("combined");
   document.getElementById("svg-master").innerHTML   = buildPipelineSvg("master");
 
-  // ==========================================================
-  // 4. 交互式 5 维能力雷达图（保留并作为核心选型视图）
-  // ==========================================================
+  // 4. 5 维雷达图
   const AXES = ["低时延", "高吞吐", "长寿命", "低功耗", "低成本"];
   const PROFILES = {
     baseline: {
-      name: "Baseline（基线锚点）",
-      tag: "对照基线", tagCls: "tag-formula",
-      color: "#64748b", fill: "rgba(100,116,139,0.12)",
-      scores: [22, 30, 22, 95, 52],
-      desc: "三大病根同时存在：虽然硬件最省电，但时延、吞吐与盘寿命全面垫底。",
-      dims: [
-        ["时延控制", "慢（GPU 严重空转）", "flat"],
-        ["有效吞吐", "受单车道与慢盘拖累", "flat"],
-        ["盘寿命", "大块猛写损耗快", "flat"],
-        ["全链路功耗", "最低（无新增硬件）", "up"],
-        ["介质成本", "基准成本", "flat"]
-      ]
+      name: "Baseline（基线）", tag: "基准对照", tagCls: "tag-formula",
+      color: "#64748b", fill: "rgba(100,116,139,0.12)", scores: [22, 30, 22, 95, 52],
+      desc: "默认单路径、无压缩、无热内存池配置，功耗最低，时延与吞吐表现相对受限。",
+      dims: [["时延", "基线水平", "flat"], ["吞吐", "基线水平", "flat"], ["盘寿命", "基线水平", "flat"], ["功耗", "最低", "up"], ["成本", "基准", "flat"]]
     },
     cachegen_sigcomm24: {
-      name: "CacheGen（SIGCOMM'24）",
-      tag: "前沿最优 · 省钱省电", tagCls: "tag-good",
-      color: "#166534", fill: "rgba(22,101,52,0.18)",
-      scores: [78, 72, 72, 82, 96],
-      desc: "专治“货太胖”：不加内存不改网，单靠压缩就把成本和盘压大幅砍下，适合预算与电力吃紧的场景。",
-      dims: [
-        ["时延控制", "大幅改善（消除空转）", "up"],
-        ["有效吞吐", "翻倍以上提升", "up"],
-        ["盘寿命", "显著延长（写入锐减）", "up"],
-        ["全链路功耗", "略高于基线（可控）", "down"],
-        ["介质成本", "全场最省钱", "up"]
-      ]
+      name: "CacheGen (SIGCOMM'24)", tag: "前沿折衷", tagCls: "tag-good",
+      color: "#166534", fill: "rgba(22,101,52,0.18)", scores: [78, 72, 72, 82, 96],
+      desc: "端侧压缩同时降低网络与盘侧载荷，在成本与寿命维度优势突出，适合功耗和预算受限场景。",
+      dims: [["时延", "显著改善", "up"], ["吞吐", "显著提升", "up"], ["盘寿命", "大幅延长", "up"], ["功耗", "略高于基线", "down"], ["成本", "最低", "up"]]
     },
     mooncake_fast25: {
-      name: "Mooncake（FAST'25）",
-      tag: "被支配 · 不推荐单开", tagCls: "tag-mod",
-      color: "#c2410c", fill: "rgba(194,65,12,0.16)",
-      scores: [52, 46, 34, 24, 20],
-      desc: "治了“路窄和翻慢盘”但没治“货太胖”：未压缩大块塞爆 DRAM，导致雷达图右下方（功耗、成本）深度内凹。",
-      dims: [
-        ["时延控制", "热读极快，后台写偏慢", "up"],
-        ["有效吞吐", "中等提升", "up"],
-        ["盘寿命", "小幅改善", "up"],
-        ["全链路功耗", "全场最高（DRAM 费电）", "down"],
-        ["介质成本", "全场最贵（大内存贵）", "down"]
-      ]
+      name: "Mooncake (FAST'25)", tag: "被支配", tagCls: "tag-mod",
+      color: "#c2410c", fill: "rgba(194,65,12,0.16)", scores: [52, 46, 34, 24, 20],
+      desc: "热内存池与 4 路高优传输明显改善前台读响应，但大容量 DRAM 拉高了功耗与成本，5 维均弱于组合方案。",
+      dims: [["时延", "前台读快、写偏慢", "up"], ["吞吐", "中等提升", "up"], ["盘寿命", "小幅改善", "up"], ["功耗", "最高", "down"], ["成本", "最高", "down"]]
     },
     cachegen_plus_mooncake: {
-      name: "CacheGen + Mooncake（乐高融合）",
-      tag: "前沿最优 · 综合最强", tagCls: "tag-native",
-      color: "#1d4e89", fill: "rgba(29,78,137,0.20)",
-      scores: [96, 98, 96, 56, 78],
-      desc: "三个病根一起治：蓝框把单开 Mooncake 的橙框整圈包在里面（5 维全面碾压），时延、吞吐、寿命全部登顶。",
-      dims: [
-        ["时延控制", "全场最快", "up"],
-        ["有效吞吐", "全场最高（超基线 3 倍）", "up"],
-        ["盘寿命", "全场最长（超基线 4 倍）", "up"],
-        ["全链路功耗", "中等（远省于纯 Mooncake）", "flat"],
-        ["介质成本", "明显低于基线（省盘省内存）", "up"]
-      ]
+      name: "CacheGen + Mooncake", tag: "前沿折衷", tagCls: "tag-native",
+      color: "#1d4e89", fill: "rgba(29,78,137,0.20)", scores: [96, 98, 96, 56, 78],
+      desc: "先压缩再进热池与 4 路高优传输，在全部 5 个维度上均优于单开 Mooncake，适合追求高性能的主力场景。",
+      dims: [["时延", "最低", "up"], ["吞吐", "最高", "up"], ["盘寿命", "最长", "up"], ["功耗", "中等", "flat"], ["成本", "低于基线", "up"]]
     }
   };
 
@@ -1344,15 +1088,10 @@
   function renderRadar(key) {
     const cx = 210, cy = 172, maxR = 118;
     let svg = "";
-
     [0.25, 0.5, 0.75, 1.0].forEach(lvl => {
-      const pts = AXES.map((_, i) => {
-        const [x, y] = polarPoint(cx, cy, maxR * lvl, i);
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
-      }).join(" ");
+      const pts = AXES.map((_, i) => polarPoint(cx, cy, maxR * lvl, i).map(v => v.toFixed(1)).join(",")).join(" ");
       svg += `<polygon points="${pts}" fill="none" stroke="${lvl === 1 ? '#cbd5e1' : '#e5e7eb'}" stroke-width="1"/>`;
     });
-
     AXES.forEach((lbl, i) => {
       const [x, y] = polarPoint(cx, cy, maxR, i);
       const [lx, ly] = polarPoint(cx, cy, maxR + 24, i);
@@ -1360,62 +1099,51 @@
       svg += `<text x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1f2328">${lbl}</text>`;
     });
 
-    const basePts = polygonPoints(cx, cy, maxR, PROFILES.baseline.scores);
-    svg += `<polygon points="${basePts}" fill="${PROFILES.baseline.fill}" stroke="${PROFILES.baseline.color}" stroke-width="1.6" stroke-dasharray="5,3"/>`;
+    svg += `<polygon points="${polygonPoints(cx, cy, maxR, PROFILES.baseline.scores)}" fill="${PROFILES.baseline.fill}" stroke="${PROFILES.baseline.color}" stroke-width="1.6" stroke-dasharray="5,3"/>`;
 
     const drawKeys = key === "all"
       ? ["mooncake_fast25", "cachegen_sigcomm24", "cachegen_plus_mooncake"]
       : [key];
-
     drawKeys.forEach(k => {
       const p = PROFILES[k];
-      const pts = polygonPoints(cx, cy, maxR, p.scores);
-      svg += `<polygon points="${pts}" fill="${p.fill}" stroke="${p.color}" stroke-width="${key === 'all' ? 2.1 : 2.6}"/>`;
+      svg += `<polygon points="${polygonPoints(cx, cy, maxR, p.scores)}" fill="${p.fill}" stroke="${p.color}" stroke-width="${key === 'all' ? 2.1 : 2.6}"/>`;
       p.scores.forEach((s, i) => {
         const [px, py] = polarPoint(cx, cy, (s / 100) * maxR, i);
-        svg += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3.6" fill="${p.color}"/>`;
+        svg += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3.5" fill="${p.color}"/>`;
       });
     });
 
     let lx = 24;
     const legendItems = [
-      { label: "Baseline (虚线参照)", color: PROFILES.baseline.color, dash: true },
+      { label: "Baseline (虚线)", color: PROFILES.baseline.color, dash: true },
       ...drawKeys.map(k => ({ label: k === "cachegen_sigcomm24" ? "CacheGen" : k === "mooncake_fast25" ? "Mooncake" : "CG+Mooncake", color: PROFILES[k].color, dash: false }))
     ];
     legendItems.forEach(it => {
       svg += `<line x1="${lx}" y1="324" x2="${lx + 16}" y2="324" stroke="${it.color}" stroke-width="2.4" ${it.dash ? 'stroke-dasharray="4,2"' : ''}/>`;
       svg += `<text x="${lx + 21}" y="328" font-size="11" fill="#57606a">${it.label}</text>`;
-      lx += it.dash ? 126 : 86;
+      lx += it.dash ? 116 : 86;
     });
-
     document.getElementById("radarSvg").innerHTML = svg;
 
     const panel = document.getElementById("radarSummary");
     if (key === "all") {
       panel.innerHTML = `
-        <h4>三方案叠图结论 <span class="tag tag-native" style="margin-left:6px;">一眼看出谁胜谁淘汰</span></h4>
-        <p>把三个方案直接叠在同一张雷达图上，架构取舍清清楚楚：</p>
+        <h4>三方案叠图对比</h4>
+        <p>将三个方案叠在基线轮廓上，可以直接观察帕累托支配关系：</p>
         <ul class="dim-list">
-          <li><strong>CacheGen + Mooncake (蓝)</strong><span class="tag tag-native">把橙框整圈包住（全面支配）</span></li>
-          <li><strong>CacheGen (绿)</strong><span class="tag tag-good">右下角（省钱省电）最强</span></li>
-          <li><strong>Mooncake (橙)</strong><span class="tag tag-mod">右下角深度内凹（自动淘汰）</span></li>
-          <li><strong>Baseline (灰虚线)</strong><span class="tag tag-formula">仅省电，其余全面落后</span></li>
-        </ul>
-      `;
+          <li><strong>CacheGen + Mooncake (蓝)</strong><span class="tag tag-native">5 维全面包络 Mooncake</span></li>
+          <li><strong>CacheGen (绿)</strong><span class="tag tag-good">低功耗与低成本边界最优</span></li>
+          <li><strong>Mooncake (橙)</strong><span class="tag tag-mod">功耗与成本侧明显内凹</span></li>
+          <li><strong>Baseline (灰虚线)</strong><span class="tag tag-formula">仅功耗最低，其余居中偏低</span></li>
+        </ul>`;
     } else {
       const p = PROFILES[key];
       panel.innerHTML = `
         <h4>${p.name} <span class="tag ${p.tagCls}" style="margin-left:6px;">${p.tag}</span></h4>
         <p>${p.desc}</p>
         <ul class="dim-list">
-          ${p.dims.map(([k, v, cls]) => `
-            <li>
-              <strong>${k}</strong>
-              <span class="imp ${cls}" style="padding:2px 8px;font-size:12px;">${v}</span>
-            </li>
-          `).join("")}
-        </ul>
-      `;
+          ${p.dims.map(([k, v, cls]) => `<li><strong>${k}</strong><span class="imp ${cls}" style="padding:2px 8px;font-size:12px;">${v}</span></li>`).join("")}
+        </ul>`;
     }
 
     document.querySelectorAll("#radarTabs .tab-btn").forEach(b => {
@@ -1427,7 +1155,6 @@
     const b = e.target.closest(".tab-btn");
     if (b && b.dataset.k) renderRadar(b.dataset.k);
   });
-
   renderRadar("cachegen_plus_mooncake");
 })();
 </script>

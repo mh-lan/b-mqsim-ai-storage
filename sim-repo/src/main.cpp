@@ -13,7 +13,7 @@
 #include <unordered_map>
 #include <vector>
 
-// 无 ns-3-ub 编译环境时的轻量备选入口（与 ns3_ub_integration/ub-mqsim-example.cc 使用完全相同的 Llama3-70B 负载与 4-SSD MQSim）
+// 无 ns-3-ub 编译环境时的轻量备选入口（仍链接真实 4 盘 MQSim）
 int main(int argc, char** argv) {
     SimConfig cfg;
     std::string out_path;
@@ -24,11 +24,11 @@ int main(int argc, char** argv) {
     if (argc >= 3) out_path = argv[2];
 
     UbNetworkAdapter ub_net(cfg);
-    CacheGenPlugin cachegen(cfg);
-    MooncakePoolPlugin mooncake(cfg);
+    CompressionPlugin comp(cfg);
+    TierAndGroupPlugin tier(cfg);
     MqsimBridge mqsim;
     mqsim.Init(cfg.enable_priority, cfg.enable_preempt_gc,
-               static_cast<uint32_t>(cfg.num_ssds), 64);
+               static_cast<uint32_t>(cfg.num_ssds), 64, cfg.enable_zns);
 
     std::unordered_map<uint64_t, Request> req_map;
     std::vector<Request> done;
@@ -43,7 +43,7 @@ int main(int argc, char** argv) {
 
         r.disk_us = static_cast<double>(done_ns - arr_ns) / 1000.0;
         if (r.op == OpType::READ) {
-            r.net_us = ub_net.transfer_us(r, static_cast<double>(done_ns) / 1000.0, r.payload_bytes);
+            r.net_us = ub_net.transfer_us(r, static_cast<double>(done_ns) / 1000.0, r.wire_bytes);
         }
         r.total_us = r.codec_us + r.net_us + r.disk_us;
         max_end_us = std::max(max_end_us, r.arrive_us + r.total_us);
@@ -53,12 +53,12 @@ int main(int argc, char** argv) {
     auto workload = generate_llama3_70b_workload(cfg);
     for (auto r : workload) {
         double now_us = r.arrive_us;
-        cachegen.apply(r, now_us, ub_net.estimated_queue_us(now_us));
+        comp.apply(r, now_us, ub_net.estimated_queue_us(now_us));
 
         double dram_lat_us = 0.0;
-        if (mooncake.try_hit_dram(r, dram_lat_us) || mooncake.absorb_write_in_dram(r, dram_lat_us)) {
+        if (tier.try_hit_dram(r, 0.0, dram_lat_us) || tier.absorb_write(r, dram_lat_us)) {
             r.disk_us = dram_lat_us;
-            r.net_us  = ub_net.transfer_us(r, now_us + r.codec_us + dram_lat_us, r.payload_bytes);
+            r.net_us  = r.coalesced_skip ? 0.0 : ub_net.transfer_us(r, now_us + r.codec_us + dram_lat_us, r.wire_bytes);
             r.total_us = r.codec_us + r.disk_us + r.net_us;
             max_end_us = std::max(max_end_us, r.arrive_us + r.total_us);
             done.push_back(r);
@@ -67,7 +67,7 @@ int main(int argc, char** argv) {
 
         double submit_disk_us = now_us;
         if (r.op == OpType::WRITE) {
-            r.net_us = ub_net.transfer_us(r, now_us + r.codec_us, r.payload_bytes);
+            r.net_us = ub_net.transfer_us(r, now_us + r.codec_us, r.wire_bytes);
             submit_disk_us = now_us + r.codec_us + r.net_us;
         }
         req_map[r.id] = r;
@@ -75,7 +75,7 @@ int main(int argc, char** argv) {
         uint64_t lba_sec = r.id * 4096ULL;
         uint64_t submit_ns = static_cast<uint64_t>(submit_disk_us * 1000.0);
         mqsim.SubmitIO(r.id, r.op == OpType::READ, r.priority, r.ssd_id,
-                       lba_sec, r.payload_bytes, submit_ns);
+                       lba_sec, r.disk_bytes, submit_ns);
         mqsim.StepUntil(static_cast<uint64_t>(now_us * 1000.0));
     }
 
@@ -94,15 +94,17 @@ int main(int argc, char** argv) {
         ub_net.total_net_bytes(),
         ms.host_read_bytes,
         ms.host_write_bytes,
-        mooncake.dram_read_bytes() + mooncake.dram_write_bytes(),
-        cachegen.total_orig_bytes(),
-        cachegen.avg_ratio(),
+        tier.dram_read_bytes() + tier.dram_write_bytes(),
+        comp.gpu_codec_orig_bytes(),
+        comp.csd_codec_orig_bytes(),
+        comp.avg_disk_ratio(),
         real_waf);
 
     std::ostringstream js;
     js << std::fixed << std::setprecision(2)
        << "{\n"
        << "  \"name\": \"" << cfg.name << "\",\n"
+       << "  \"category\": \"" << cfg.category << "\",\n"
        << "  \"paper_ref\": \"" << cfg.paper_ref << "\",\n"
        << "  \"scenario\": \"" << cfg.scenario << "\",\n"
        << "  \"sim_backend\": \"ub_net_adapter + real_MQSim(4-SSD)\",\n"
@@ -113,8 +115,7 @@ int main(int argc, char** argv) {
        << "  \"mqsim_mean_disk_ms\": " << m.mean_disk_ms << ",\n"
        << "  \"mqsim_flash_reads\": " << ms.flash_reads << ",\n"
        << "  \"mqsim_flash_writes\": " << ms.flash_writes << ",\n"
-       << "  \"dram_pool_hits\": " << mooncake.dram_hits() << ",\n"
-       << "  \"cachegen_high_tier_switches\": " << cachegen.high_tier_switches() << ",\n"
+       << "  \"dram_pool_hits\": " << tier.dram_hits() << ",\n"
        << "  \"latency_mean_ms\": " << m.latency_mean_ms << ",\n"
        << "  \"latency_p99_ms\": " << m.latency_p99_ms << ",\n"
        << "  \"fg_kv_p99_ms\": " << m.fg_kv_p99_ms << ",\n"

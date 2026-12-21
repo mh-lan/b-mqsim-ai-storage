@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // 真实 open-usim/ns-3-ub (5层UB包级协议栈) + 真实 CMU-SAFARI/MQSim (4盘32通道TLC池) 单进程联合仿真主程序
-// 基准场景：Llama3-70B (TP=8) 8-GPU 节点（Mooncake FAST'25 KV 读 + MLPerf Storage v2.0 Checkpoint 写/冷校验读）
+// 支持 10 类主流存储调度机制与任意乐高组合：CacheGen / Mooncake / RackBlox / Colloid / IODA / AITURBO / 3FS / ZNS / ReFlex / HA-CSD
 
 #include "ns3/core-module.h"
 #include "ns3/network-module.h"
@@ -32,20 +32,24 @@ using namespace utils;
 
 namespace {
 
+constexpr uint64_t kReplicaIdStride = 1000000ULL;
+
 class UbMqsimCoRunner {
 public:
     UbMqsimCoRunner(Ptr<UbApp> compute_app, Ptr<UbApp> storage_app, const SimConfig& cfg)
         : compute_app_(compute_app), storage_app_(storage_app), cfg_(cfg),
-          cachegen_(cfg), mooncake_(cfg) {
+          comp_(cfg), tier_(cfg),
+          ssd_inflight_bytes_(std::max(1, cfg.num_ssds), 0),
+          ssd_inflight_write_bytes_(std::max(1, cfg.num_ssds), 0) {
 
-        // 1. 初始化真实 MQSim 4-SSD 通道隔离池（32 通道 / 256 并行面，64 blocks/plane = 32GB 缩容）
+        // 1. 初始化真实 MQSim 4-SSD 通道隔离池（支持 ZNS 顺序分区、优先级乱序与可抢占 GC）
         mqsim_.Init(cfg_.enable_priority, cfg_.enable_preempt_gc,
-                    static_cast<uint32_t>(cfg_.num_ssds), 64);
-        mqsim_.SetDoneCallback([this](uint64_t req_id, uint64_t arr_ns, uint64_t done_ns) {
-            OnDiskDone(req_id, arr_ns, done_ns);
+                    static_cast<uint32_t>(cfg_.num_ssds), 64, cfg_.enable_zns);
+        mqsim_.SetDoneCallback([this](uint64_t sub_req_id, uint64_t arr_ns, uint64_t done_ns) {
+            OnDiskDone(sub_req_id, arr_ns, done_ns);
         });
 
-        // 2. 将多路径/包喷洒策略直接下发给原生 ns-3-ub UbApp（零修改底层 UB 协议栈）
+        // 2. 下发原生 ns-3-ub 多路径策略（零修改底层 UB 协议栈）
         if (cfg_.enable_multipath) {
             compute_app_->SetAttribute("EnableMultiPath", BooleanValue(true));
             compute_app_->SetRoutingType(RoutingType::PER_PACKET_ALL_PATHS);
@@ -58,9 +62,7 @@ public:
             storage_app_->SetRoutingType(RoutingType::PER_FLOW_SHORTEST_PATHS);
         }
 
-        // 3. 绑定原生 ns-3-ub WQE 传输完成通知：
-        //    - compute_app_ 完成通知 = 写请求从 8-GPU 节点经 UB 抵达存储节点
-        //    - storage_app_ 完成通知 = 读请求数据从存储节点经 UB 回传至 8-GPU 节点
+        // 3. 监听真实 ns-3-ub WQE 完成通知
         compute_app_->TraceConnectWithoutContext(
             "WqeTaskCompletesNotify",
             MakeCallback(&UbMqsimCoRunner::OnWriteTransferDone, this));
@@ -72,13 +74,19 @@ public:
     void ScheduleAllRequests(const std::vector<Request>& workload) {
         total_requests_ = workload.size();
         done_.reserve(total_requests_);
-        for (const auto& req : workload) {
-            Simulator::Schedule(NanoSeconds(static_cast<uint64_t>(req.arrive_us * 1000.0)),
+        double bg_write_cursor_us = 0.0;
+        for (auto req : workload) {
+            double dispatch_us = req.arrive_us;
+            // ReFlex 写令牌限速：平滑后台 Checkpoint 写，错开 8-GPU 前台突发尖峰
+            if (cfg_.write_pacing_us > 0.0 && req.op == OpType::WRITE) {
+                dispatch_us = std::max(req.arrive_us, bg_write_cursor_us);
+                bg_write_cursor_us = dispatch_us + cfg_.write_pacing_us;
+            }
+            Simulator::Schedule(NanoSeconds(static_cast<uint64_t>(dispatch_us * 1000.0)),
                                 &UbMqsimCoRunner::OnRequestArrive, this, req);
         }
     }
 
-    // 实时读取 ns-3-ub 交换机 VOQ 缓存 + 端侧在途字节，折算当前 UB 排队时长供 CacheGen 动态切档
     double EstimateUbQueueUs() const {
         uint64_t switch_voq_bytes = 0;
         for (uint32_t n = 0; n < NodeList::GetNNodes(); ++n) {
@@ -93,41 +101,103 @@ public:
         return (drain_bytes_per_us > 0.0) ? (static_cast<double>(queued_bytes) / drain_bytes_per_us) : 0.0;
     }
 
+    double TotalSsdBacklogMB() const {
+        uint64_t sum = 0;
+        for (uint64_t b : ssd_inflight_bytes_) sum += b;
+        return static_cast<double>(sum) / (1024.0 * 1024.0);
+    }
+
     uint8_t ResolveUbPriority(const Request& req) const {
-        // 开启高低优时：前台 KV-Cache 读走 VL 1（UB 交换机 SP 严格高优），后台 Checkpoint 写/冷校验走 VL 7
-        // 基线关闭优先级时：所有流量共用 VL 7（与真实 UB 交换机单队列竞争一致）
         if (cfg_.enable_priority && req.priority == 0) return 1;
         return 7;
+    }
+
+    // 选盘调度：默认静态取模；RackBlox 动态按加权排队负载选最闲盘；IODA 主盘有写干扰时快切至最闲镜像盘
+    uint32_t SelectTargetSsd(const Request& req) {
+        const uint32_t n = static_cast<uint32_t>(ssd_inflight_bytes_.size());
+        uint32_t primary = req.ssd_id % n;
+        auto weighted_load = [&](uint32_t s) -> uint64_t {
+            // 写操作阻塞时长远高于读操作，按 4:1 加权估算真实盘排队深度
+            return ssd_inflight_bytes_[s] + 3ULL * ssd_inflight_write_bytes_[s];
+        };
+
+        if (cfg_.enable_least_busy_ssd) {
+            uint32_t best = primary;
+            for (uint32_t s = 0; s < n; ++s) {
+                if (weighted_load(s) < weighted_load(best)) best = s;
+            }
+            return best;
+        }
+
+        if (cfg_.replica_count > 1 && req.op == OpType::READ) {
+            uint32_t alt = (primary + 1) % n;
+            if (weighted_load(alt) < weighted_load(primary)) {
+                replica_failovers_++;
+                return alt;
+            }
+            return primary;
+        }
+
+        if (cfg_.enable_replica_failover && req.op == OpType::READ) {
+            if (ssd_inflight_write_bytes_[primary] > 0) {
+                uint32_t best = primary;
+                for (uint32_t s = 0; s < n; ++s) {
+                    if (weighted_load(s) < weighted_load(best)) best = s;
+                }
+                if (best != primary) replica_failovers_++;
+                return best;
+            }
+        }
+        return primary;
     }
 
     void OnRequestArrive(Request req) {
         uint64_t now_ns = Simulator::Now().GetNanoSeconds();
         double now_us = static_cast<double>(now_ns) / 1000.0;
 
-        // 1) CacheGen 插件：读取实时 ns-3-ub 队列深度，自适应压缩并改写 payload_bytes
-        cachegen_.apply(req, now_us, EstimateUbQueueUs());
+        // 1) 端侧 / 近存压缩插件：改写 wire_bytes 与 disk_bytes
+        comp_.apply(req, now_us, EstimateUbQueueUs());
         inflight_[req.id] = req;
 
         if (req.op == OpType::READ) {
-            // 2a) 读请求：先查 Mooncake 512GB DRAM/UB 热内存池（仅命中前台热 KV 前缀）
+            // 2a) 读请求：查 Mooncake / Colloid 热内存池
             double dram_lat_us = 0.0;
-            if (mooncake_.try_hit_dram(inflight_[req.id], dram_lat_us)) {
+            if (tier_.try_hit_dram(inflight_[req.id], TotalSsdBacklogMB(), dram_lat_us)) {
                 inflight_[req.id].disk_us = dram_lat_us;
                 Simulator::Schedule(NanoSeconds(static_cast<uint64_t>(dram_lat_us * 1000.0)),
                                     &UbMqsimCoRunner::StartUbReadReply, this, req.id);
                 return;
             }
-            // 未命中内存池：进入真实 4-SSD MQSim 盘池
-            uint64_t lba_sec = req.id * 4096ULL;
-            mqsim_.SubmitIO(req.id, true, req.priority, req.ssd_id,
-                            lba_sec, inflight_[req.id].payload_bytes, now_ns);
-            ScheduleNextMqsimSync();
+
+            uint32_t target_ssd = SelectTargetSsd(inflight_[req.id]);
+            inflight_[req.id].ssd_id = target_ssd;
+            SubmitSingleDiskIO(req.id, req.id, true, req.priority, target_ssd,
+                               inflight_[req.id].disk_bytes, now_ns);
         } else {
-            // 2b) 写请求：先经 GPU 编码延迟（若启用 CacheGen），再由 Node 0 发起真实 ns-3-ub URMA_WRITE
+            // 2b) 写请求：AITURBO 主机写合并可在发网前吸收冗余中间检查点写
+            double absorb_us = 0.0;
+            if (cfg_.enable_grouped_io && tier_.absorb_write(inflight_[req.id], absorb_us)) {
+                inflight_[req.id].disk_us = absorb_us;
+                Simulator::Schedule(NanoSeconds(static_cast<uint64_t>(absorb_us * 1000.0)),
+                                    &UbMqsimCoRunner::FinishRequest, this, req.id);
+                return;
+            }
             uint64_t delay_ns = static_cast<uint64_t>(inflight_[req.id].codec_us * 1000.0);
             Simulator::Schedule(NanoSeconds(delay_ns),
                                 &UbMqsimCoRunner::StartUbWriteSend, this, req.id);
         }
+    }
+
+    void SubmitSingleDiskIO(uint64_t parent_id, uint64_t sub_id, bool is_read,
+                            int prio, uint32_t ssd_id, uint64_t bytes, uint64_t now_ns) {
+        disk_sub_meta_[sub_id] = DiskSubMeta{parent_id, ssd_id, bytes, is_read};
+        ssd_inflight_bytes_[ssd_id] += bytes;
+        if (!is_read) ssd_inflight_write_bytes_[ssd_id] += bytes;
+        pending_disk_ops_[parent_id]++;
+
+        uint64_t lba_sec = (sub_id * 4096ULL);
+        mqsim_.SubmitIO(sub_id, is_read, prio, ssd_id, lba_sec, bytes, now_ns);
+        ScheduleNextMqsimSync();
     }
 
     void StartUbWriteSend(uint64_t req_id) {
@@ -138,9 +208,9 @@ public:
 
         UbTrafficGen::RuntimeTask task;
         task.taskId = static_cast<uint32_t>(req_id);
-        task.sourceNode = 0; // 8-GPU Compute
-        task.destNode = 1;   // 4-SSD Storage Pool
-        task.dataSize = static_cast<uint32_t>(it->second.payload_bytes);
+        task.sourceNode = 0;
+        task.destNode = 1;
+        task.dataSize = static_cast<uint32_t>(it->second.wire_bytes);
         task.priority = ResolveUbPriority(it->second);
         task.op = UbTrafficGen::RuntimeTaskOp::URMA_WRITE;
 
@@ -158,9 +228,9 @@ public:
 
         UbTrafficGen::RuntimeTask reply;
         reply.taskId = static_cast<uint32_t>(req_id);
-        reply.sourceNode = 1; // 4-SSD Storage Pool
-        reply.destNode = 0;   // 8-GPU Compute
-        reply.dataSize = static_cast<uint32_t>(it->second.payload_bytes);
+        reply.sourceNode = 1;
+        reply.destNode = 0;
+        reply.dataSize = static_cast<uint32_t>(it->second.wire_bytes);
         reply.priority = ResolveUbPriority(it->second);
         reply.op = UbTrafficGen::RuntimeTaskOp::URMA_WRITE;
 
@@ -170,14 +240,13 @@ public:
         storage_app_->SendTraffic(reply);
     }
 
-    // 真实 ns-3-ub 回调：写请求抵达存储节点 -> 判定 DRAM 写缓冲吸收或提交真实 MQSim 4-SSD 落盘
     void OnWriteTransferDone(uint32_t /*nodeId*/, uint32_t /*jettyNum*/, uint32_t taskId) {
         auto it = inflight_.find(taskId);
         if (it == inflight_.end()) return;
         uint64_t now_ns = Simulator::Now().GetNanoSeconds();
 
-        if (inflight_ub_bytes_ >= it->second.payload_bytes) {
-            inflight_ub_bytes_ -= it->second.payload_bytes;
+        if (inflight_ub_bytes_ >= it->second.wire_bytes) {
+            inflight_ub_bytes_ -= it->second.wire_bytes;
         }
         auto st = ub_start_ns_.find(taskId);
         if (st != ub_start_ns_.end()) {
@@ -185,28 +254,31 @@ public:
             ub_start_ns_.erase(st);
         }
 
-        double dram_lat_us = 0.0;
-        if (mooncake_.absorb_write_in_dram(it->second, dram_lat_us)) {
-            it->second.disk_us = dram_lat_us;
-            Simulator::Schedule(NanoSeconds(static_cast<uint64_t>(dram_lat_us * 1000.0)),
+        double absorb_us = 0.0;
+        if (!cfg_.enable_grouped_io && tier_.absorb_write(it->second, absorb_us)) {
+            it->second.disk_us = absorb_us;
+            Simulator::Schedule(NanoSeconds(static_cast<uint64_t>(absorb_us * 1000.0)),
                                 &UbMqsimCoRunner::FinishRequest, this, static_cast<uint64_t>(taskId));
             return;
         }
 
-        uint64_t lba_sec = it->second.id * 4096ULL;
-        mqsim_.SubmitIO(it->second.id, false, it->second.priority, it->second.ssd_id,
-                        lba_sec, it->second.payload_bytes, now_ns);
-        ScheduleNextMqsimSync();
+        uint32_t primary_ssd = SelectTargetSsd(it->second);
+        int reps = std::max(1, std::min(cfg_.replica_count, cfg_.num_ssds));
+        for (int r = 0; r < reps; ++r) {
+            uint32_t target_ssd = (primary_ssd + static_cast<uint32_t>(r)) % static_cast<uint32_t>(cfg_.num_ssds);
+            uint64_t sub_id = it->second.id + static_cast<uint64_t>(r) * kReplicaIdStride;
+            SubmitSingleDiskIO(it->second.id, sub_id, false, it->second.priority,
+                               target_ssd, it->second.disk_bytes, now_ns);
+        }
     }
 
-    // 真实 ns-3-ub 回调：读请求数据经 UB 回传至 8-GPU 节点 -> 加上 GPU 解码延迟后完工
     void OnReadTransferDone(uint32_t /*nodeId*/, uint32_t /*jettyNum*/, uint32_t taskId) {
         auto it = inflight_.find(taskId);
         if (it == inflight_.end()) return;
         uint64_t now_ns = Simulator::Now().GetNanoSeconds();
 
-        if (inflight_ub_bytes_ >= it->second.payload_bytes) {
-            inflight_ub_bytes_ -= it->second.payload_bytes;
+        if (inflight_ub_bytes_ >= it->second.wire_bytes) {
+            inflight_ub_bytes_ -= it->second.wire_bytes;
         }
         auto st = ub_start_ns_.find(taskId);
         if (st != ub_start_ns_.end()) {
@@ -223,16 +295,30 @@ public:
         }
     }
 
-    // 真实 MQSim 回调：NAND 闪存读/写完成
-    void OnDiskDone(uint64_t req_id, uint64_t arr_ns, uint64_t done_ns) {
-        auto it = inflight_.find(req_id);
+    void OnDiskDone(uint64_t sub_id, uint64_t arr_ns, uint64_t done_ns) {
+        auto mit = disk_sub_meta_.find(sub_id);
+        if (mit == disk_sub_meta_.end()) return;
+        DiskSubMeta meta = mit->second;
+        disk_sub_meta_.erase(mit);
+
+        if (ssd_inflight_bytes_[meta.ssd_id] >= meta.bytes) ssd_inflight_bytes_[meta.ssd_id] -= meta.bytes;
+        if (!meta.is_read && ssd_inflight_write_bytes_[meta.ssd_id] >= meta.bytes) {
+            ssd_inflight_write_bytes_[meta.ssd_id] -= meta.bytes;
+        }
+
+        auto it = inflight_.find(meta.parent_id);
         if (it == inflight_.end()) return;
-        it->second.disk_us = static_cast<double>(done_ns - arr_ns) / 1000.0;
+        double lat_us = static_cast<double>(done_ns - arr_ns) / 1000.0;
+        it->second.disk_us = std::max(it->second.disk_us, lat_us);
+
+        if (pending_disk_ops_[meta.parent_id] > 0) pending_disk_ops_[meta.parent_id]--;
+        if (pending_disk_ops_[meta.parent_id] > 0) return; // 等待多副本全部写盘完成
+        pending_disk_ops_.erase(meta.parent_id);
 
         if (it->second.op == OpType::READ) {
-            StartUbReadReply(req_id);
+            StartUbReadReply(meta.parent_id);
         } else {
-            FinishRequest(req_id);
+            FinishRequest(meta.parent_id);
         }
     }
 
@@ -248,7 +334,6 @@ public:
         done_.push_back(r);
 
         if (done_.size() >= total_requests_) {
-            // 所有业务请求已完工，停止 ns-3 主循环（避免交换机死锁检测定时器无限空转）
             Simulator::Stop();
         }
     }
@@ -274,16 +359,24 @@ public:
     double MaxEndUs() const { return max_end_us_; }
     uint64_t TotalUbNetBytes() const { return total_ub_net_bytes_; }
     uint64_t TotalUbTasks() const { return total_ub_tasks_; }
+    uint64_t ReplicaFailovers() const { return replica_failovers_; }
     MqsimStats GetMqsimStats() const { return mqsim_.GetStats(); }
-    const CacheGenPlugin& CacheGen() const { return cachegen_; }
-    const MooncakePoolPlugin& Mooncake() const { return mooncake_; }
+    const CompressionPlugin& Comp() const { return comp_; }
+    const TierAndGroupPlugin& Tier() const { return tier_; }
 
 private:
+    struct DiskSubMeta {
+        uint64_t parent_id = 0;
+        uint32_t ssd_id = 0;
+        uint64_t bytes = 0;
+        bool is_read = true;
+    };
+
     Ptr<UbApp> compute_app_;
     Ptr<UbApp> storage_app_;
     SimConfig cfg_;
-    CacheGenPlugin cachegen_;
-    MooncakePoolPlugin mooncake_;
+    CompressionPlugin comp_;
+    TierAndGroupPlugin tier_;
     MqsimBridge mqsim_;
 
     size_t total_requests_ = 0;
@@ -291,10 +384,15 @@ private:
     uint64_t inflight_ub_bytes_ = 0;
     uint64_t total_ub_net_bytes_ = 0;
     uint64_t total_ub_tasks_ = 0;
+    uint64_t replica_failovers_ = 0;
     double max_end_us_ = 0.0;
 
+    std::vector<uint64_t> ssd_inflight_bytes_;
+    std::vector<uint64_t> ssd_inflight_write_bytes_;
     std::unordered_map<uint64_t, Request> inflight_;
     std::unordered_map<uint64_t, uint64_t> ub_start_ns_;
+    std::unordered_map<uint64_t, DiskSubMeta> disk_sub_meta_;
+    std::unordered_map<uint64_t, uint32_t> pending_disk_ops_;
     std::vector<Request> done_;
 };
 
@@ -309,7 +407,6 @@ int main(int argc, char* argv[]) {
     }
     if (argc >= 3) out_path = argv[2];
 
-    // 静默标准输出中的 UB setup 进度行，保持 JSON 输出干净（重定向至 stderr）
     std::streambuf* orig_cout = std::cout.rdbuf();
     std::cout.rdbuf(std::cerr.rdbuf());
 
@@ -332,7 +429,6 @@ int main(int argc, char* argv[]) {
     auto workload = generate_llama3_70b_workload(cfg);
     runner.ScheduleAllRequests(workload);
 
-    // 运行真实 ns-3-ub + MQSim 联合离散事件仿真（保护上限 30s 仿真时间）
     Simulator::Stop(Seconds(30.0));
     Simulator::Run();
 
@@ -350,9 +446,10 @@ int main(int argc, char* argv[]) {
         runner.TotalUbNetBytes(),
         ms.host_read_bytes,
         ms.host_write_bytes,
-        runner.Mooncake().dram_read_bytes() + runner.Mooncake().dram_write_bytes(),
-        runner.CacheGen().total_orig_bytes(),
-        runner.CacheGen().avg_ratio(),
+        runner.Tier().dram_read_bytes() + runner.Tier().dram_write_bytes(),
+        runner.Comp().gpu_codec_orig_bytes(),
+        runner.Comp().csd_codec_orig_bytes(),
+        runner.Comp().avg_disk_ratio(),
         real_waf);
 
     std::cout.rdbuf(orig_cout);
@@ -361,6 +458,7 @@ int main(int argc, char* argv[]) {
     js << std::fixed << std::setprecision(2)
        << "{\n"
        << "  \"name\": \"" << cfg.name << "\",\n"
+       << "  \"category\": \"" << cfg.category << "\",\n"
        << "  \"paper_ref\": \"" << cfg.paper_ref << "\",\n"
        << "  \"scenario\": \"" << cfg.scenario << "\",\n"
        << "  \"sim_backend\": \"real_ns3_ub + real_MQSim(4-SSD)\",\n"
@@ -371,8 +469,10 @@ int main(int argc, char* argv[]) {
        << "  \"mqsim_mean_disk_ms\": " << m.mean_disk_ms << ",\n"
        << "  \"mqsim_flash_reads\": " << ms.flash_reads << ",\n"
        << "  \"mqsim_flash_writes\": " << ms.flash_writes << ",\n"
-       << "  \"dram_pool_hits\": " << runner.Mooncake().dram_hits() << ",\n"
-       << "  \"cachegen_high_tier_switches\": " << runner.CacheGen().high_tier_switches() << ",\n"
+       << "  \"dram_pool_hits\": " << runner.Tier().dram_hits() << ",\n"
+       << "  \"grouped_coalesced\": " << runner.Tier().grouped_coalesced() << ",\n"
+       << "  \"replica_failovers\": " << runner.ReplicaFailovers() << ",\n"
+       << "  \"cachegen_high_tier_switches\": " << runner.Comp().high_tier_switches() << ",\n"
        << "  \"latency_mean_ms\": " << m.latency_mean_ms << ",\n"
        << "  \"latency_p99_ms\": " << m.latency_p99_ms << ",\n"
        << "  \"fg_kv_p99_ms\": " << m.fg_kv_p99_ms << ",\n"

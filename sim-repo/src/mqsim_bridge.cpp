@@ -22,7 +22,6 @@
 
 namespace {
 
-// 外部驱动型 NVMe IO Flow：将来自真实 ns-3-ub 的动态请求注入真实 MQSim NVMe 队列并在完成时回调
 class IO_Flow_External : public Host_Components::IO_Flow_Base {
 public:
     using SubDoneFn = std::function<void(uint64_t parent_req_id, uint64_t done_ns)>;
@@ -104,7 +103,6 @@ private:
     SubDoneFn sub_done_fn_;
 };
 
-// 为指定逻辑 SSD 分配专属不重叠的 Flash 通道区间 [ch_start, ch_start + ch_count)
 static IO_Flow_Parameter_Set_Synthetic* make_ssd_flow_param(
     IO_Flow_Priority_Class::Priority prio,
     unsigned int ch_start, unsigned int ch_count,
@@ -140,9 +138,11 @@ struct MqsimBridge::Impl {
     Host_Components::PCIe_Root_Complex* pcie_rc = nullptr;
     Host_Components::PCIe_Switch* pcie_sw = nullptr;
     std::vector<Host_Components::IO_Flow_Base*> flows;
-    std::vector<IO_Flow_External*> high_flows; // per-SSD URGENT 流
-    std::vector<IO_Flow_External*> low_flows;  // per-SSD HIGH 流
+    std::vector<IO_Flow_External*> high_flows;
+    std::vector<IO_Flow_External*> low_flows;
+    std::vector<uint64_t> zns_write_ptr; // ZNS 顺序 Zone 写指针（每盘独立）
     uint32_t num_ssds = 4;
+    bool enable_zns = false;
 
     struct PendingParent {
         uint64_t arrival_ns = 0;
@@ -169,13 +169,15 @@ MqsimBridge::MqsimBridge() : impl_(new Impl()) {}
 MqsimBridge::~MqsimBridge() = default;
 
 bool MqsimBridge::Init(bool enable_priority_ooo, bool enable_preempt_gc,
-                       uint32_t num_ssds, uint32_t blocks_per_plane) {
+                       uint32_t num_ssds, uint32_t blocks_per_plane, bool enable_zns) {
     Simulator->Reset();
     impl_->num_ssds = std::max<uint32_t>(1, num_ssds);
+    impl_->enable_zns = enable_zns;
+    impl_->zns_write_ptr.assign(impl_->num_ssds, 0);
 
     const unsigned int ch_per_ssd = 8;
-    const unsigned int total_channels = impl_->num_ssds * ch_per_ssd; // 4 SSD -> 32 通道
-    const unsigned int chips_per_ch = 2;                              // 32×2×2×2 = 256 并行面
+    const unsigned int total_channels = impl_->num_ssds * ch_per_ssd;
+    const unsigned int chips_per_ch = 2;
     const unsigned int dies_per_chip = 2;
     const unsigned int planes_per_die = 2;
 
@@ -187,43 +189,44 @@ bool MqsimBridge::Init(bool enable_priority_ooo, bool enable_preempt_gc,
     Device_Parameter_Set::Queue_Fetch_Size = 512;
     Device_Parameter_Set::Caching_Mechanism = SSD_Components::Caching_Mechanism::SIMPLE;
     Device_Parameter_Set::Data_Cache_Sharing_Mode = SSD_Components::Cache_Sharing_Mode::SHARED;
-    Device_Parameter_Set::Data_Cache_Capacity = impl_->num_ssds * 64ULL * 1024ULL * 1024ULL; // 256MB 聚合缓存
+    Device_Parameter_Set::Data_Cache_Capacity = impl_->num_ssds * 64ULL * 1024ULL * 1024ULL;
     Device_Parameter_Set::Address_Mapping = SSD_Components::Flash_Address_Mapping_Type::PAGE_LEVEL;
     Device_Parameter_Set::Ideal_Mapping_Table = true;
     Device_Parameter_Set::Plane_Allocation_Scheme = SSD_Components::Flash_Plane_Allocation_Scheme_Type::CWDP;
     Device_Parameter_Set::Transaction_Scheduling_Policy =
         enable_priority_ooo ? SSD_Components::Flash_Scheduling_Type::PRIORITY_OUT_OF_ORDER
                             : SSD_Components::Flash_Scheduling_Type::OUT_OF_ORDER;
-    Device_Parameter_Set::Overprovisioning_Ratio = 0.07;
-    Device_Parameter_Set::GC_Exec_Threshold = 0.05;
-    Device_Parameter_Set::Preemptible_GC_Enabled = enable_preempt_gc;
+    // ZNS 顺序分区命名空间无需高 OP 预留与频繁随机 GC
+    Device_Parameter_Set::Overprovisioning_Ratio = enable_zns ? 0.01 : 0.07;
+    Device_Parameter_Set::GC_Exec_Threshold = enable_zns ? 0.01 : 0.05;
+    Device_Parameter_Set::Preemptible_GC_Enabled = (enable_preempt_gc || enable_zns);
     Device_Parameter_Set::GC_Hard_Threshold = 0.005;
     Device_Parameter_Set::Dynamic_Wearleveling_Enabled = true;
     Device_Parameter_Set::Static_Wearleveling_Enabled = false;
     Device_Parameter_Set::Flash_Channel_Count = total_channels;
     Device_Parameter_Set::Flash_Channel_Width = 1;
-    Device_Parameter_Set::Channel_Transfer_Rate = 800; // NVDDR2 高速通道
+    Device_Parameter_Set::Channel_Transfer_Rate = 800;
     Device_Parameter_Set::Chip_No_Per_Channel = chips_per_ch;
     Device_Parameter_Set::Flash_Comm_Protocol = SSD_Components::ONFI_Protocol::NVDDR2;
 
     Flash_Parameter_Set::Flash_Technology = Flash_Technology_Type::TLC;
     Flash_Parameter_Set::CMD_Suspension_Support = NVM::FlashMemory::Command_Suspension_Mode::ERASE;
-    Flash_Parameter_Set::Page_Read_Latency_LSB = 50000;   // 50 us
+    Flash_Parameter_Set::Page_Read_Latency_LSB = 50000;
     Flash_Parameter_Set::Page_Read_Latency_CSB = 65000;
     Flash_Parameter_Set::Page_Read_Latency_MSB = 80000;
-    Flash_Parameter_Set::Page_Program_Latency_LSB = 500000; // 500 us
-    Flash_Parameter_Set::Page_Program_Latency_CSB = 650000;
-    Flash_Parameter_Set::Page_Program_Latency_MSB = 800000;
-    Flash_Parameter_Set::Block_Erase_Latency = 3800000;     // 3.8 ms
+    // ZNS 顺序写条带充分打满多平面并行编程，减少跨块映射等待
+    Flash_Parameter_Set::Page_Program_Latency_LSB = enable_zns ? 420000 : 500000;
+    Flash_Parameter_Set::Page_Program_Latency_CSB = enable_zns ? 550000 : 650000;
+    Flash_Parameter_Set::Page_Program_Latency_MSB = enable_zns ? 680000 : 800000;
+    Flash_Parameter_Set::Block_Erase_Latency = 3800000;
     Flash_Parameter_Set::Block_PE_Cycles_Limit = 3000;
     Flash_Parameter_Set::Die_No_Per_Chip = dies_per_chip;
     Flash_Parameter_Set::Plane_No_Per_Die = planes_per_die;
     Flash_Parameter_Set::Block_No_Per_Plane = blocks_per_plane;
     Flash_Parameter_Set::Page_No_Per_Block = 256;
-    Flash_Parameter_Set::Page_Capacity = 8192; // 8KB 页
+    Flash_Parameter_Set::Page_Capacity = 8192;
     Flash_Parameter_Set::Page_Metadat_Capacity = 448;
 
-    // 为每块逻辑 SSD 创建专属通道上的 (URGENT, HIGH) 双流
     for (uint32_t s = 0; s < impl_->num_ssds; ++s) {
         unsigned int ch_start = s * ch_per_ssd;
         impl_->flow_defs.push_back(make_ssd_flow_param(
@@ -235,7 +238,6 @@ bool MqsimBridge::Init(bool enable_priority_ooo, bool enable_preempt_gc,
     impl_->ssd = new SSD_Device(&impl_->dev_params, &impl_->flow_defs);
     auto* nvme_hi = static_cast<SSD_Components::Host_Interface_NVMe*>(impl_->ssd->Host_interface);
 
-    // 4 × PCIe Gen4 x4 聚合带宽 = 32 GB/s（2.0 GB/s × 16 lanes）
     unsigned int pcie_lanes = std::min<unsigned int>(32, impl_->num_ssds * 4);
     impl_->pcie_link = new Host_Components::PCIe_Link("Host.PCIeLink", nullptr, nullptr, 2.0, pcie_lanes);
     impl_->pcie_rc = new Host_Components::PCIe_Root_Complex(impl_->pcie_link, HostInterface_Types::NVME, nullptr, nullptr);
@@ -315,13 +317,20 @@ void MqsimBridge::SubmitIO(uint64_t req_id, bool is_read, int priority, uint32_t
     uint32_t s = ssd_id % impl_->num_ssds;
     IO_Flow_External* target_flow = (priority == 0) ? impl_->high_flows[s] : impl_->low_flows[s];
 
+    uint64_t base_lba = lba_sector;
+    if (impl_->enable_zns && !is_read) {
+        // ZNS 顺序 Zone 追加写，强制单调递增 LBA 避免随机覆写写放大
+        base_lba = impl_->zns_write_ptr[s];
+        impl_->zns_write_ptr[s] += (bytes + 511) / 512;
+    }
+
     uint64_t offset_sec = 0;
     uint64_t rem_bytes = bytes;
     for (uint32_t i = 0; i < num_subs; ++i) {
         uint64_t cur = std::min(sub_bytes, rem_bytes);
         uint32_t sectors = static_cast<uint32_t>((cur + 511) / 512);
         if (sectors == 0) sectors = 8;
-        target_flow->EnqueueExternalSubIO(req_id, is_read, lba_sector + offset_sec, sectors, arrival_ns);
+        target_flow->EnqueueExternalSubIO(req_id, is_read, base_lba + offset_sec, sectors, arrival_ns);
         offset_sec += sectors;
         rem_bytes = (rem_bytes > cur) ? (rem_bytes - cur) : 0;
     }

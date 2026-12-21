@@ -1,5 +1,6 @@
 {
   "name": "cachegen_plus_mooncake",
+  "category": "combo",
   "paper_ref": "papers/03_cachegen_plus_mooncake.md",
   "scenario": "Llama3-70B_8GPU_4SSD_4x100G_UB",
   "ub_topo_dir": "configs/ub_topo_4rail",

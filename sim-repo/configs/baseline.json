@@ -1,5 +1,6 @@
 {
   "name": "baseline",
+  "category": "baseline",
   "paper_ref": "configs/baseline.json",
   "scenario": "Llama3-70B_8GPU_4SSD_4x100G_UB",
   "ub_topo_dir": "configs/ub_topo_4rail",

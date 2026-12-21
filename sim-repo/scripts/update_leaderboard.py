@@ -6,25 +6,28 @@ ORDER_HINT = {
     "baseline": 0,
     "cachegen_sigcomm24": 1,
     "mooncake_fast25": 2,
-    "cachegen_plus_mooncake": 3,
+    "rackblox_sosp23": 3,
+    "colloid_sosp24": 4,
+    "ioda_sosp21": 5,
+    "aiturbo_fast26": 6,
+    "3fs_craq": 7,
+    "zns_ssd_atc21": 8,
+    "reflex_asplos17": 9,
+    "hacsd_dietgpu": 10,
+    "cachegen_plus_mooncake": 11,
+    "combo_cachegen_zns_reflex": 12,
+    "combo_cachegen_colloid_rackblox_zns": 13,
 }
 
 def dominates(a, b):
-    """a 是否在 5 维核心指标上严格帕累托支配 b（低时延、高吞吐、长寿命、低功耗、低成本）"""
-    better_or_eq = (
-        a["latency_p99_ms"] <= b["latency_p99_ms"]
-        and a["throughput_gbps"] >= b["throughput_gbps"]
-        and a["endurance_years"] >= b["endurance_years"]
-        and a["power_watts"] <= b["power_watts"]
-        and a["cost_index"] <= b["cost_index"]
-    )
-    strictly_better = (
-        a["latency_p99_ms"] < b["latency_p99_ms"]
-        or a["throughput_gbps"] > b["throughput_gbps"]
-        or a["endurance_years"] > b["endurance_years"]
-        or a["power_watts"] < b["power_watts"]
-        or a["cost_index"] < b["cost_index"]
-    )
+    """a 是否在 5 维核心指标上严格帕累托支配 b（低前台KV P99时延、高吞吐、长寿命、低功耗、低成本；含 0.5W/0.05 噪声容差）"""
+    la, lb = round(a.get("fg_kv_p99_ms", a["latency_p99_ms"]), 2), round(b.get("fg_kv_p99_ms", b["latency_p99_ms"]), 2)
+    ta, tb = round(a["throughput_gbps"], 2), round(b["throughput_gbps"], 2)
+    ea, eb = round(a["endurance_years"], 2), round(b["endurance_years"], 2)
+    pa, pb = round(a["power_watts"], 0), round(b["power_watts"], 0)
+    ca, cb = round(a["cost_index"], 1), round(b["cost_index"], 1)
+    better_or_eq = (la <= lb and ta >= tb and ea >= eb and pa <= pb and ca <= cb)
+    strictly_better = (la < lb or ta > tb or ea > eb or pa < pb or ca < cb)
     return better_or_eq and strictly_better
 
 def main():
@@ -45,15 +48,16 @@ def main():
     backend = base.get("sim_backend", "real_ns3_ub + real_MQSim(4-SSD)")
 
     for e in entries:
-        is_dom = any(dominates(other, e) for other in entries if other is not e)
+        dom_by = [other["name"] for other in entries if other is not e and dominates(other, e)]
+        e["dominated_by"] = dom_by
         if e["name"] == "baseline":
-            e["rank_tag"] = "基线锚点"
-        elif is_dom:
-            e["rank_tag"] = "被支配（淘汰）"
+            e["rank_tag"] = "基线"
+        elif dom_by:
+            e["rank_tag"] = "被支配"
         elif dominates(e, base):
-            e["rank_tag"] = "前沿外推（强推荐）"
+            e["rank_tag"] = "前沿外推"
         else:
-            e["rank_tag"] = "前沿折衷（按约束选）"
+            e["rank_tag"] = "前沿折衷"
 
     def pct(cur, ref):
         return f"{(cur - ref) / ref * 100:+.0f}%" if ref else "0%"
@@ -61,19 +65,18 @@ def main():
     lines = [
         "# AI 存储存算网调度 · 5 维帕累托天梯榜（实测结果）",
         "",
-        f"> **仿真后端**：`{backend}`（单进程纳秒时钟同步，0 丢包）",
-        "> **业界对齐场景**：**Llama3-70B (TP=8) 8-GPU 节点** ↔ **4×100Gbps UB 交换网络（`ns-3-ub`）** ↔ **4×3.84TB 企业级 TLC NVMe SSD 池（`MQSim` 32 通道 / 256 并行面通道隔离）**。",
-        "> **统一混合负载**：640 笔请求（80 轮 8-GPU 同步突发）：70% 前台 KV-Cache 读（640 KiB = TP=8 单卡 16-token KV 块，对齐 Mooncake FAST'25）+ 20% 后台异步 Checkpoint 写（2 MiB，对齐 MLPerf Storage v2.0）+ 10% 后台冷校验读（2 MiB）。",
+        f"> **仿真后端**：`{backend}`（单进程纳秒时钟同步，共 {len(entries)} 组配置：1 基线 + 10 单项方法 + 3 组合方法，0 丢包）",
+        "> **基准场景**：Llama3-70B (TP=8) 8-GPU 节点 ↔ 4×100Gbps UB 交换网络（`ns-3-ub`）↔ 4×3.84TB 企业级 TLC NVMe SSD 池（`MQSim` 32 通道隔离）。",
+        "> **可视化演示页**：[spec/leaderboard_demo.html](../../spec/leaderboard_demo.html)（含全量 30 项文献拆解、10+3 交互雷达图、性能对比图与具体改动说明）。",
         "",
-        "| 方案名称 | 帕累托评级 | P99 时延 (ms) | 前台 KV P99 (ms) | 有效吞吐 (GB/s) | 盘寿命 (年) | 功耗 (W) | 成本指数 | UB 均延 (ms) | MQSim 闪存读/写页 | 当前瓶颈 | 说明 |",
-        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |",
+        "| 方案名称 | 类型 | 帕累托评级 | P99 时延 (ms) | 前台 KV P99 (ms) | 有效吞吐 (GB/s) | 盘寿命 (年) | 功耗 (W) | 成本指数 | UB 均延 (ms) | MQSim 闪存读/写页 |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
+    cat_zh = {"baseline": "基线", "single": "单项", "combo": "组合"}
     for e in entries:
-        ref = e.get("paper_ref", "")
-        ref_link = f"[说明](../{ref})" if ref else "-"
         flash_rw = f"{e.get('mqsim_flash_reads', 0):,} / {e.get('mqsim_flash_writes', 0):,}"
         lines.append(
-            f"| **{e['name']}** | {e['rank_tag']} | "
+            f"| **{e['name']}** | {cat_zh.get(e.get('category', 'single'), '单项')} | {e['rank_tag']} | "
             f"{e['latency_p99_ms']:.2f} ({pct(e['latency_p99_ms'], base['latency_p99_ms'])}) | "
             f"{e.get('fg_kv_p99_ms', e['latency_p99_ms']):.2f} | "
             f"{e['throughput_gbps']:.2f} ({pct(e['throughput_gbps'], base['throughput_gbps'])}) | "
@@ -81,14 +84,16 @@ def main():
             f"{e['power_watts']:.1f} ({pct(e['power_watts'], base['power_watts'])}) | "
             f"{e['cost_index']:.1f} ({pct(e['cost_index'], base['cost_index'])}) | "
             f"{e.get('ub_mean_net_ms', 0.0):.2f} | "
-            f"{flash_rw} | `{e['bottleneck']}` | {ref_link} |"
+            f"{flash_rw} |"
         )
 
+    frontier = [e["name"] for e in entries if e["rank_tag"] in ("前沿外推", "前沿折衷")]
+    dominated = [e["name"] for e in entries if e["rank_tag"] == "被支配"]
     lines += [
         "",
-        "### 天梯榜核心洞察（自动对比结论）",
-        "- **单点选型**：若受限于**存储预算与供电墙**，选 `cachegen_sigcomm24`（真实 UB 网内载荷与 MQSim 闪存读写页同步压降，盘寿命与成本最优）；若单开 `mooncake_fast25`，虽然靠 4 路 UB + 512GB DRAM 热池显著压低时延，但功耗与介质成本同步大幅上扬。",
-        "- **乐高叠加验证**：`cachegen_plus_mooncake` 串联“先压缩 → 再热池 → 再 4 路 UB 高优多路径”，把 DRAM 热池与 SSD 盘池占用同步缩减，在全部 5 维指标上严格支配单开 `mooncake_fast25`。",
+        "### 帕累托自动分群统计",
+        f"- **非支配前沿方案（{len(frontier)} 项）**：`{'`, `'.join(frontier)}`",
+        f"- **被支配方案（{len(dominated)} 项）**：`{'`, `'.join(dominated)}`",
         "",
     ]
 

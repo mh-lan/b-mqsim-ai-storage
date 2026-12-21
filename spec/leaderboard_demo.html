@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AI 存储调度 5 维帕累托天梯榜演示（30 篇调研拆解 + 10 单项 / 3 组合实跑）</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #f7f8fa;
+    --border: #d8dee4;
+    --border-light: #eaeef2;
+    --text: #1f2328;
+    --muted: #57606a;
+    --primary: #1d4e89;
+    --primary-bg: #eef4fb;
+    --good: #166534;
+    --good-bg: #f0fdf4;
+    --warn: #9a3412;
+    --warn-bg: #fff7ed;
+    --bad: #b91c1c;
+    --bad-bg: #fef2f2;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.68;
+  }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 28px 26px 72px; }
+
+  header {
+    border-bottom: 2px solid var(--text);
+    padding-bottom: 18px;
+    margin-bottom: 28px;
+  }
+  .top-nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 8px;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .top-nav a {
+    color: var(--primary);
+    text-decoration: none;
+    font-weight: 600;
+  }
+  header h1 { font-size: 24px; font-weight: 700; margin-bottom: 8px; }
+  .lead { color: var(--muted); max-width: 960px; margin-bottom: 12px; font-size: 14.5px; }
+  .meta-row { display: flex; flex-wrap: wrap; gap: 18px; font-size: 12.5px; color: var(--muted); }
+  .meta-row strong { color: var(--text); }
+
+  section { margin-bottom: 42px; }
+  h2 {
+    font-size: 18px;
+    font-weight: 700;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+    margin-bottom: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .sub-hint { font-size: 12.5px; font-weight: 400; color: var(--muted); }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    padding: 5px 11px;
+    font-size: 12.5px;
+    font-weight: 600;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .btn:hover { background: #eaeef2; }
+  .btn.active { background: var(--text); color: #fff; border-color: var(--text); }
+
+  .tag {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 3px;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+  .t-base   { background: #f3f4f6; color: #4b5563; border-color: #d1d5db; }
+  .t-expand { background: #dcfce7; color: #166534; border-color: #86efac; }
+  .t-front  { background: var(--primary-bg); color: var(--primary); border-color: #bfd3e8; }
+  .t-dom    { background: var(--bad-bg); color: var(--bad); border-color: #fecaca; }
+  .t-combo  { background: #ede9fe; color: #5b21b6; border-color: #c4b5fd; }
+  .t-single { background: var(--surface); color: var(--muted); border-color: var(--border); }
+  .t-done   { background: var(--good-bg); color: var(--good); border-color: #bbf7d0; }
+  .t-eng    { background: var(--primary-bg); color: var(--primary); border-color: #bfd3e8; }
+  .t-todo   { background: var(--surface); color: var(--muted); border-color: var(--border); }
+
+  .table-wrap { overflow-x: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  th, td {
+    border: 1px solid var(--border);
+    padding: 7px 9px;
+    text-align: left;
+    vertical-align: middle;
+  }
+  th { background: var(--surface); font-weight: 600; white-space: nowrap; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: #f8fafc; }
+  tbody tr.selected { background: #edf5ff; }
+
+  .viz-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.15fr;
+    gap: 18px;
+    margin-bottom: 18px;
+  }
+  .panel {
+    border: 1px solid var(--border);
+    padding: 14px 16px;
+    background: #fff;
+  }
+  .panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-bottom: 9px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--border-light);
+  }
+  .panel-title { font-size: 14px; font-weight: 700; }
+
+  /* Method Cards Grid */
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .m-card {
+    border: 1px solid var(--border);
+    padding: 15px 17px;
+    background: #fff;
+  }
+  .m-card.is-combo { border-left: 3.5px solid #5b21b6; }
+  .m-card.is-front { border-top: 2px solid var(--primary); }
+  .m-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .m-card h3 { font-size: 15px; margin: 0; }
+  .m-paper { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .m-sec-lbl { font-size: 12px; font-weight: 700; color: var(--text); margin: 8px 0 4px; }
+  .m-mods { padding-left: 17px; font-size: 12.8px; color: var(--text); margin-bottom: 8px; }
+  .m-mods li { margin-bottom: 3px; }
+  .m-why {
+    font-size: 12.8px;
+    color: var(--muted);
+    background: var(--surface);
+    padding: 8px 10px;
+    border-radius: 3px;
+    margin-bottom: 10px;
+  }
+  .mini-bars {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+    font-size: 11px;
+    margin-bottom: 8px;
+  }
+  .mb-cell { background: var(--surface); padding: 4px 6px; border: 1px solid var(--border-light); text-align: center; }
+  .mb-bar-bg { height: 5px; background: #e5e7eb; border-radius: 2px; margin: 3px 0 2px; overflow: hidden; }
+  .mb-bar-fg { height: 100%; border-radius: 2px; }
+
+  .search-input {
+    border: 1px solid var(--border);
+    padding: 5px 10px;
+    font-size: 13px;
+    border-radius: 4px;
+    width: 240px;
+  }
+
+  .callout {
+    background: var(--surface);
+    border-left: 3px solid var(--primary);
+    padding: 11px 15px;
+    margin: 12px 0 16px;
+    font-size: 13.5px;
+  }
+
+  @media (max-width: 980px) {
+    .viz-grid, .card-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="top-nav">
+      <span>AI 存储存算网联合仿真平台 · 5 维帕累托天梯榜效果演示</span>
+      <a href="leadership_briefing.html">&larr; 返回方案与基线流程说明页</a>
+    </div>
+    <h1>AI 存储调度 5 维天梯榜（10 项核心方法 + 3 项组合实跑 · 30 篇全量拆解）</h1>
+    <p class="lead">
+      全部 14 组实测条目（1 基线 + 10 项代表方法 + 3 项自选组合）均在单进程 <code>open-usim/ns-3-ub</code> + 4 盘 <code>CMU-SAFARI/MQSim</code> 上真实运行产出（0 丢包），按 <strong>前台 KV P99 时延、有效吞吐、盘寿命、全链路功耗、成本指数</strong> 5 维自动执行帕累托非支配判定。
+    </p>
+    <div class="meta-row">
+      <span><strong>统一场景：</strong>Llama3-70B (TP=8) 8 卡节点 &harr; 4&times;100G UB &harr; 4&times;3.84TB TLC 池</span>
+      <span><strong>混合负载：</strong>70% 前台 KV 读 + 20% 后台 Checkpoint 写 + 10% 校验读</span>
+      <span><strong>实跑规模：</strong>14 组全量复现约 34 秒（<code>bash sim-repo/scripts/run_all.sh</code>）</span>
+    </div>
+  </header>
+
+  <!-- 1. INTERACTIVE VISUALS: RADAR + PERFORMANCE CHARTS -->
+  <section id="sec-viz">
+    <h2>
+      <span>1. 5 维雷达图与性能分布图</span>
+      <span class="sub-hint">在下表勾选任意方案可同步叠图对比（最多同时叠 4 条曲线，灰色虚线固定为 Baseline）</span>
+    </h2>
+
+    <div class="toolbar" id="presetBar">
+      <span style="font-size:12.5px;color:var(--muted);font-weight:600;">快捷叠图预设：</span>
+      <button class="btn active" data-preset="combos">3 项组合方案对比</button>
+      <button class="btn" data-preset="frontier">核心帕累托前沿</button>
+      <button class="btn" data-preset="compress">压缩路线（CacheGen vs HA-CSD）</button>
+      <button class="btn" data-preset="tier">热分层路线（Mooncake vs Colloid）</button>
+      <button class="btn" data-preset="disk">盘侧与选盘（ZNS / IODA / RackBlox / 3FS）</button>
+    </div>
+
+    <div class="viz-grid">
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-title">5 维能力雷达图（越向外越优）</span>
+          <span style="font-size:12px;color:var(--muted);" id="radarSelectedCount"></span>
+        </div>
+        <svg id="radarSvg" viewBox="0 0 460 355" width="100%" height="345"></svg>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-title">多维性能分布图</span>
+          <div style="display:flex;gap:6px;" id="perfTabs">
+            <button class="btn active" data-view="lat_thr">吞吐 vs 前台时延</button>
+            <button class="btn" data-view="pwr_cost">功耗 vs 成本</button>
+            <button class="btn" data-view="flash">4 盘闪存读写页</button>
+          </div>
+        </div>
+        <svg id="perfSvg" viewBox="0 0 540 345" width="100%" height="345"></svg>
+      </div>
+    </div>
+
+    <div class="callout" id="selectionSummary"></div>
+  </section>
+
+  <!-- 2. LEADERBOARD TABLE -->
+  <section id="sec-table">
+    <h2>
+      <span>2. 实测 5 维帕累托天梯榜（14 组真实联跑结果）</span>
+      <span class="sub-hint">勾选复选框加入上方雷达图叠图对比；点击行跳转查看该方法的详细修改点</span>
+    </h2>
+    <div class="toolbar" id="tableFilter">
+      <button class="btn active" data-f="all">全部 (14)</button>
+      <button class="btn" data-f="frontier">仅帕累托前沿</button>
+      <button class="btn" data-f="single">仅单项方法 (10)</button>
+      <button class="btn" data-f="combo">仅组合方法 (3)</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:36px;text-align:center;">叠图</th>
+            <th>方案名称</th>
+            <th>类型</th>
+            <th>帕累托评级</th>
+            <th>前台 KV P99 (ms)</th>
+            <th>总体 P99 (ms)</th>
+            <th>有效吞吐 (GB/s)</th>
+            <th>盘寿命 (年)</th>
+            <th>功耗 (W)</th>
+            <th>成本指数</th>
+            <th>UB 均延 (ms)</th>
+            <th>支配关系</th>
+          </tr>
+        </thead>
+        <tbody id="boardBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 3. DETAILED CARDS FOR 10 SINGLE + 3 COMBO METHODS -->
+  <section id="sec-cards">
+    <h2>
+      <span>3. 10 项关键方法 + 3 项组合方案拆解（具体修改点与生效原理）</span>
+      <span class="sub-hint">按模块列出在 ns-3-ub / plugins / MQSim / metrics 中的实际改动</span>
+    </h2>
+    <div class="toolbar" id="cardFilter">
+      <button class="btn active" data-cf="all">全部展示</button>
+      <button class="btn" data-cf="single">10 项单项方法</button>
+      <button class="btn" data-cf="combo">3 项自选组合</button>
+    </div>
+    <div class="card-grid" id="cardsGrid"></div>
+  </section>
+
+  <!-- 4. ALL 30 SURVEYED WORKS TABLE -->
+  <section id="sec-all30">
+    <h2>
+      <span>4. 前期调研全量 30 项工作拆解总表</span>
+      <span class="sub-hint">标明每项工作的核心机制、平台映射方式与当前接入状态</span>
+    </h2>
+    <div class="toolbar">
+      <input id="search30" class="search-input" type="text" placeholder="按名称、会议、类别或关键词筛选..." />
+      <button class="btn active" data-s30="all">全部 (30)</button>
+      <button class="btn" data-s30="已实跑入榜">已实跑入榜 (10)</button>
+      <button class="btn" data-s30="待接入扩展">待接入扩展</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:48px;">序号</th>
+            <th>工作 / 论文</th>
+            <th>会议 / 来源</th>
+            <th>技术归类</th>
+            <th>核心机制拆解</th>
+            <th>本平台仿真映射方式</th>
+            <th>接入状态</th>
+          </tr>
+        </thead>
+        <tbody id="table30Body"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script>
+(function() {
+  const METHODS = [{"key": "baseline", "title": "Baseline（基线）", "paper": "Llama3-70B 8 卡节点标准基线（对齐 Mooncake + MLPerf Storage v2.0）", "category": "baseline", "tag_group": "基线", "rank": "基线", "dominated_by": ["aiturbo_fast26"], "color": "#64748b", "fg_p99": 12.86, "all_p99": 207.74, "mean_ms": 31.01, "ub_ms": 0.11, "thr": 2.78, "end": 1.65, "pwr": 63.56, "cost": 100.0, "rd": 35830, "wr": 19120, "stall": 50.62, "scores": [20.9, 19.9, 15.9, 95.7, 61.7], "mods": ["端侧：无压缩、无写合并（payload = orig）", "网络（ns-3-ub）：单路径 100G、单一优先级 VL 7、CBFC 无损流控", "存储入口：无上层 DRAM 缓冲池，按静态轮询分配至 4 块 SSD", "盘侧（MQSim）：4 盘 TLC 常规乱序调度（OUT_OF_ORDER），关闭可抢占 GC"], "why": "作为所有对比方法的统一参照系：硬件与功耗处于基准下限，但并发突发下后台大块写会直接阻塞前台 KV 读（前台 P99 12.86 ms，GPU 等待占比约 51%）。"}, {"key": "cachegen_sigcomm24", "title": "1. CacheGen（分布感知 KV 压缩）", "paper": "ACM SIGCOMM 2024 · arXiv:2310.07240（调研 #7）", "category": "single", "tag_group": "压缩与编码", "rank": "前沿折衷", "dominated_by": [], "color": "#166534", "fg_p99": 1.11, "all_p99": 65.85, "mean_ms": 8.51, "ub_ms": 0.03, "thr": 6.61, "end": 5.88, "pwr": 81.96, "cost": 31.48, "rd": 13713, "wr": 8156, "stall": 0.0, "scores": [87.4, 38.9, 45.2, 86.7, 95.8], "mods": ["plugins.h（CompressionPlugin）：启用 GPU 并行算术编码压缩（标准档 0.28× / 120 GB/s）", "ns-3-ub 联动：读取实时交换机 VOQ 排队深度，超 80 μs 自动切换高压缩档（0.22×，本次实测触发 81 次）", "ns-3-ub 与 MQSim 核心配置保持不变，自动按压缩后包长传输与读写", "metrics.h：累加 GPU 编解码动态能耗（90 pJ/B）与 18 W 算力增量，SSD 空间按压缩比缩减"], "why": "直接把网络与盘侧载荷缩减约三分之二，单路径排队与 4 盘闪存读写（读页 -62%、写页 -57%）同步减轻，成本指数压至 31.5，寿命延至 5.88 年；代价是端侧功耗增加约 18 W。"}, {"key": "mooncake_fast25", "title": "2. Mooncake（热内存池 + 4 路多路径）", "paper": "USENIX FAST 2025 Best Paper · arXiv:2407.00079（调研 #1）", "category": "single", "tag_group": "热池与多路径", "rank": "被支配", "dominated_by": ["cachegen_sigcomm24", "cachegen_plus_mooncake", "combo_cachegen_zns_reflex", "combo_cachegen_colloid_rackblox_zns"], "color": "#c2410c", "fg_p99": 1.19, "all_p99": 133.02, "mean_ms": 13.27, "ub_ms": 0.03, "thr": 3.87, "end": 2.34, "pwr": 228.6, "cost": 155.0, "rd": 21264, "wr": 13551, "stall": 0.0, "scores": [85.5, 25.3, 20.7, 14.7, 34.4], "mods": ["plugins.h（TierAndGroupPlugin）：增加 512 GB DRAM/UB 热池，55% 前台热 KV 读（246 笔）与 30% 短期写旁路 SSD", "ns-3-ub（UbApp）：开启 EnableMultiPath=true 与 PER_PACKET_ALL_PATHS（4 路 100G TPG 并行），前台走 VL 1、后台走 VL 7", "mqsim_bridge.cpp：激活原生 PRIORITY_OUT_OF_ORDER（URGENT/HIGH）与 Preemptible_GC", "metrics.h：计入 512 GB DRAM 静态刷新功耗（+140 W）与内存采购成本（+55 指数）"], "why": "热读命中内存直接返回，叠加 4 路高优传输把前台 KV P99 压至 1.19 ms（-91%）；但未压缩状态下大容量 DRAM 推高功耗至 228.6 W、成本至 155，在 5 维榜单中被组合方案全面支配。"}, {"key": "rackblox_sosp23", "title": "3. RackBlox（网盘协同多路与动态选盘）", "paper": "ACM SOSP 2023 · UIUC & IBM（调研 #2）", "category": "single", "tag_group": "网盘协同", "rank": "被支配", "dominated_by": ["cachegen_sigcomm24", "hacsd_dietgpu", "combo_cachegen_zns_reflex"], "color": "#0369a1", "fg_p99": 5.3, "all_p99": 209.52, "mean_ms": 31.14, "ub_ms": 0.03, "thr": 2.74, "end": 1.83, "pwr": 88.51, "cost": 100.0, "rd": 37040, "wr": 19418, "stall": 12.1, "scores": [45.0, 19.7, 17.1, 83.5, 61.7], "mods": ["ns-3-ub（UbApp）：开启 4 路 TPG 多路径与 VL 1 / VL 7 严格优先级", "ub-mqsim-example.cc（SelectTargetSsd）：以“写加权最闲选盘”替代静态取模，动态规避写繁忙盘", "mqsim_bridge.cpp：启用优先级队列与可抢占 GC；metrics.h 体现跨盘磨损协同（稳态 WAF ×0.90）"], "why": "4 路 UB 将网络均延从 0.11 ms 压至 0.03 ms，动态选盘与盘内优先级将前台 KV P99 从 12.86 ms 降至 5.30 ms（-59%）并轻微延寿；但未削减原始写盘总字节，后台总体尾延仍受限于 4 盘写带宽且 4 端口增加 25 W 静态功耗。"}, {"key": "colloid_sosp24", "title": "4. Colloid（延迟感知轻量内存分层）", "paper": "ACM SOSP 2024 · Cornell（调研 #3）", "category": "single", "tag_group": "延迟感知分层", "rank": "被支配", "dominated_by": ["combo_cachegen_zns_reflex"], "color": "#7c3aed", "fg_p99": 1.07, "all_p99": 154.66, "mean_ms": 17.22, "ub_ms": 0.11, "thr": 3.46, "end": 2.06, "pwr": 128.58, "cost": 126.0, "rd": 23869, "wr": 15277, "stall": 0.0, "scores": [88.4, 23.2, 18.7, 63.8, 48.8], "mods": ["plugins.h（TierAndGroupPlugin）：启用 enable_colloid_adaptive，配置轻量 256 GB DRAM 层（仅占 Mooncake 一半）", "准入控制：按实时 4 盘积压深度动态调节分流比例（38%–48%），避免盲目把所有热数据塞进快层", "mqsim_bridge.cpp：启用优先级队列与可抢占 GC；UB 保持单路低功耗配置"], "why": "用约一半的 DRAM 静态功耗（128.6 W vs Mooncake 228.6 W）与更低内存成本（126 vs 155），把前台 KV P99 压到了比 Mooncake 更低的 1.07 ms，证明延迟导向分层比盲目堆大内存性价比更高。"}, {"key": "ioda_sosp21", "title": "5. IODA（盘繁忙感知跨副本读快切）", "paper": "ACM SOSP 2021 · 确定性闪存窗口与快切（调研 #6）", "category": "single", "tag_group": "尾延预测快切", "rank": "前沿折衷", "dominated_by": [], "color": "#0f766e", "fg_p99": 3.91, "all_p99": 211.26, "mean_ms": 30.88, "ub_ms": 0.1, "thr": 2.75, "end": 1.65, "pwr": 63.55, "cost": 125.0, "rd": 36855, "wr": 19410, "stall": 2.58, "scores": [53.2, 19.7, 15.9, 95.7, 49.3], "mods": ["ub-mqsim-example.cc（SelectTargetSsd）：实时监测目标 SSD 在途写字节，遇写/GC 繁忙时将前台读快切至加权负载最轻的校验/镜像盘", "mqsim_bridge.cpp：启用优先级乱序与可抢占 GC；UB 保持单路低功耗配置", "metrics.h：按 4+1 校验冗余计入 1.25× 盘空间成本（无额外功耗）"], "why": "在保持基线级超低功耗（63.5 W）前提下，通过绕开正在写入的繁忙 SSD，将前台 KV P99 从 12.86 ms 压低至 3.91 ms（-70%），成为极严功耗墙下的非支配前沿点。"}, {"key": "aiturbo_fast26", "title": "6. AITURBO（语义分组写合并与高优隔离）", "paper": "USENIX FAST 2026 · 上交 & 华为云（调研 #8）", "category": "single", "tag_group": "语义分组调度", "rank": "前沿外推", "dominated_by": [], "color": "#2563eb", "fg_p99": 5.64, "all_p99": 163.98, "mean_ms": 20.55, "ub_ms": 0.09, "thr": 3.29, "end": 2.58, "pwr": 63.49, "cost": 100.0, "rd": 36792, "wr": 14257, "stall": 10.22, "scores": [43.3, 22.4, 22.3, 95.8, 61.7], "mods": ["plugins.h（TierAndGroupPlugin）：识别后台 Checkpoint 写语义，主机写缓冲合并消除 25% 中间冗余写", "ns-3-ub 与 MQSim：按语义自动为前台 KV 读分配 VL 1 与 NVMe URGENT 高优队列", "metrics.h：零新增硬件成本与静态功耗，合并后的顺序大块写降低稳态 WAF（×0.85）"], "why": "典型的纯软件前沿外推：不增加一瓦电费或一分硬件成本，实测 4 盘闪存写页下降 25%、前台 KV P99 降至 5.64 ms（-56%）、吞吐提升 18%、寿命延长 56%，5 维全面优于基线。"}, {"key": "3fs_craq", "title": "7. DeepSeek 3FS（CRAQ 多副本均衡读）", "paper": "DeepSeek Fire-Flyer AI-HPC · CRAQ 链式复制（调研 #11）", "category": "single", "tag_group": "多副本均衡", "rank": "被支配", "dominated_by": ["cachegen_sigcomm24", "ioda_sosp21", "aiturbo_fast26", "reflex_asplos17", "hacsd_dietgpu", "combo_cachegen_zns_reflex"], "color": "#b45309", "fg_p99": 7.83, "all_p99": 497.48, "mean_ms": 66.16, "ub_ms": 0.03, "thr": 1.27, "end": 0.82, "pwr": 88.42, "cost": 200.0, "rd": 39835, "wr": 48885, "stall": 31.4, "scores": [34.4, 12.3, 10.1, 83.5, 12.0], "mods": ["ub-mqsim-example.cc：写请求执行真实 2 副本链式写（向 2 块不同 MQSim SSD 同时下发写入，全部落盘才返回）", "读请求执行 CRAQ 最闲副本均衡读（从两个副本盘中挑排队最浅的盘读）+ ns-3-ub 4 路多路径与高优 VL", "metrics.h：按 2 副本计入 200% 存储空间成本与双倍真实写盘寿命消耗"], "why": "如实反映了多副本架构在“读为主 vs 混合写”场景下的权衡：前台 KV 读 P99 降至 7.83 ms、网络均延降至 0.03 ms，但混合负载中 20% 的 2 MiB Checkpoint 双副本写真实将闪存写页推高至 48,885（+156%），导致总吞吐、寿命与成本全面承压（更适合纯读型数据集）。"}, {"key": "zns_ssd_atc21", "title": "8. ZNS SSD（分区命名空间顺序追加写）", "paper": "USENIX ATC 2021 / FAST 2021（调研 #23）", "category": "single", "tag_group": "新盘接口/介质", "rank": "前沿折衷", "dominated_by": [], "color": "#0d9488", "fg_p99": 15.46, "all_p99": 82.6, "mean_ms": 17.89, "ub_ms": 0.11, "thr": 5.72, "end": 2.9, "pwr": 63.83, "cost": 93.0, "rd": 36645, "wr": 7898, "stall": 55.18, "scores": [15.9, 34.5, 24.6, 95.6, 65.2], "mods": ["mqsim_bridge.cpp（enable_zns）：为每块盘维护独立单调递增 Zone 写指针，顺序追加写入消除随机覆写 GC", "Overprovisioning 预留从 7% 降至 1%，多平面顺序编程减少跨块映射等待", "metrics.h：稳态 WAF 降至 1.05（消除传统 FTL 垃圾回收写放大），空间成本省去 7% OP 税"], "why": "在零新增功耗（63.8 W）且成本更低（93.0）的前提下，实测 MQSim 写页大减、总吞吐翻倍至 5.72 GB/s、寿命延长 76%；但因未开启网/盘优先级，纯前台读突发的 P99（15.46 ms）仍受单路和无抢占限制，适合与上层调度组合。"}, {"key": "reflex_asplos17", "title": "9. ReFlex（远端闪存写限流 QoS 隔离）", "paper": "ACM ASPLOS 2017 · Stanford（调研 #14）", "category": "single", "tag_group": "网盘 QoS 隔离", "rank": "被支配", "dominated_by": ["aiturbo_fast26"], "color": "#4f46e5", "fg_p99": 5.64, "all_p99": 212.25, "mean_ms": 31.14, "ub_ms": 0.1, "thr": 2.73, "end": 1.65, "pwr": 63.55, "cost": 100.0, "rd": 36794, "wr": 19187, "stall": 10.21, "scores": [43.3, 19.6, 15.9, 95.7, 61.7], "mods": ["ub-mqsim-example.cc（ScheduleAllRequests）：对后台 Checkpoint 写施加 220 μs 令牌限速（Write Pacing），错开 8 卡前台突发", "ns-3-ub 开启 VL 1/VL 7 优先级；MQSim 开启 PRIORITY_OUT_OF_ORDER 与 Preemptible_GC", "零新增硬件成本与静态功耗"], "why": "纯软件零成本将前台 KV P99 从 12.86 ms 降至 5.64 ms（-56%）；单看它改善显著，但在全量榜单中被同样零成本、且额外减少了 25% 写量的 AITURBO 严格支配。"}, {"key": "hacsd_dietgpu", "title": "10. HA-CSD + DietGPU（近存 ASIC 低功耗压缩）", "paper": "计算型 SSD 协同 + Meta DietGPU 无损压缩（调研 #28）", "category": "single", "tag_group": "近存硬件卸载", "rank": "前沿折衷", "dominated_by": [], "color": "#059669", "fg_p99": 1.44, "all_p99": 108.56, "mean_ms": 14.14, "ub_ms": 0.07, "thr": 4.65, "end": 4.33, "pwr": 71.48, "cost": 46.0, "rd": 19962, "wr": 12024, "stall": 0.0, "scores": [80.3, 29.2, 34.5, 91.8, 88.5], "mods": ["plugins.h（CompressionPlugin）：端侧 DietGPU 轻量无损压缩（网传 0.65×）+ 盘内 CSD ASIC 硬件压缩落盘（0.38×）", "编解码按专用 ASIC 极低能耗（18 pJ/B + 8 W 静态）与 32 GB/s 4 盘聚合吞吐建模", "metrics.h：计入 CSD 控制器硬件 BOM 增量（+8.0），SSD 空间按 0.38× 缩减"], "why": "相比 GPU 软/核压缩（CacheGen），牺牲少量压缩率（0.38× vs 0.28×）换取显著更低的整机功耗（71.5 W vs 82.0 W），同时将前台 KV P99 降至 1.44 ms、成本压至 46.0，稳居低功耗帕累托前沿。"}, {"key": "cachegen_plus_mooncake", "title": "组合 1：CacheGen + Mooncake", "paper": "端侧熵压缩 + 512GB DRAM 热池 + 4 路 UB 高优多路径", "category": "combo", "tag_group": "组合方案", "rank": "被支配", "dominated_by": ["combo_cachegen_zns_reflex", "combo_cachegen_colloid_rackblox_zns"], "color": "#1d4e89", "fg_p99": 0.96, "all_p99": 36.99, "mean_ms": 3.23, "ub_ms": 0.01, "thr": 9.28, "end": 8.36, "pwr": 156.24, "cost": 51.25, "rd": 8369, "wr": 5779, "stall": 0.0, "scores": [91.3, 52.2, 62.4, 50.2, 85.9], "mods": ["执行顺序：CacheGen 压缩（0.28×）→ Mooncake DRAM 热池分流 → 4 路 UB 高优多路径 → 4 盘优先级队列与可抢占 GC", "协同效应：压缩同步把 DRAM 池与 SSD 盘池占用缩减至约 1/3"], "why": "5 维全面优于单开 Mooncake（前台 KV P99 0.96 ms、吞吐 9.28 GB/s、寿命 8.36 年、成本降至 51.2）；但引入更精巧的组合 3 后，本组合因 DRAM 仍偏大且未用 ZNS，被组合 3 在 5 维上进一步超越。"}, {"key": "combo_cachegen_zns_reflex", "title": "组合 2：CacheGen + ZNS SSD + ReFlex（无热内存池）", "paper": "自选组合 · 零 DRAM 极简低成本/低功耗路线", "category": "combo", "tag_group": "组合方案", "rank": "前沿折衷", "dominated_by": [], "color": "#047857", "fg_p99": 0.87, "all_p99": 5.25, "mean_ms": 1.04, "ub_ms": 0.03, "thr": 16.61, "end": 10.35, "pwr": 83.16, "cost": 29.82, "rd": 14298, "wr": 1959, "stall": 0.0, "scores": [94.0, 88.6, 76.2, 86.1, 96.6], "mods": ["完全不配高功耗 DRAM 热池，保持单路 UB 低静态功耗", "串联：CacheGen 压缩（缩减 72% 载荷）+ ReFlex 写限流与 VL/盘高优隔离 + ZNS 顺序分区盘（WAF 1.05 + 省 7% OP）"], "why": "验证“不买昂贵 DRAM 热池能否达到一线性能”：实测成本指数 29.8（全场最低）、功耗仅 83.2 W，却打出 0.87 ms 前台 KV P99、16.61 GB/s 有效吞吐与 10.35 年寿命，成为低成本低功耗帕累托前沿标杆。"}, {"key": "combo_cachegen_colloid_rackblox_zns", "title": "组合 3：CacheGen + Colloid + RackBlox + ZNS（全栈均衡旗舰）", "paper": "自选组合 · 压缩 + 轻量延迟分层 + 网盘协同 + 分区盘", "category": "combo", "tag_group": "组合方案", "rank": "前沿折衷", "dominated_by": [], "color": "#1e3a8a", "fg_p99": 0.8, "all_p99": 0.82, "mean_ms": 0.21, "ub_ms": 0.01, "thr": 18.06, "end": 12.99, "pwr": 131.0, "cost": 39.14, "rd": 9861, "wr": 1284, "stall": 0.0, "scores": [96.2, 95.8, 94.5, 62.6, 92.0], "mods": ["用 Colloid 轻量 256 GB 延迟感知层替代 Mooncake 512 GB 大热池（DRAM 成本与静态功耗减半）", "叠加 CacheGen 压缩（进一步把 DRAM 体积缩至 0.35×）+ RackBlox 4 路 UB 与写加权最闲选盘 + ZNS 顺序分区盘"], "why": "全场综合最强帕累托前沿点：前台 KV P99 0.80 ms、总体 P99 0.82 ms、有效吞吐 18.06 GB/s（+550%）、盘寿命 12.99 年（+687%）、闪存写页降至 1,284（-93%），且以更低功耗（131 W vs 156 W）和更低成本（39.1 vs 51.2）在全部 5 维严格超越组合 1。"}];
+  const ALL_30  = [[1, "Mooncake", "FAST 2025 Best Paper", "热池与多路径", "HBM/DRAM/SSD 多级 KV 池化 + 16KB 多路径条带 + SLO 优先", "plugins.h 热池分流 + ns-3-ub 4 路 TPG + MQSim 优先队列", "已实跑入榜"], [2, "RackBlox", "SOSP 2023", "网盘协同", "SDN+SDF 网盘协同调度、跨 SSD 动态选盘与磨损均衡", "ns-3-ub 多路径 + SelectTargetSsd 加权最闲选盘 + 磨损协同", "已实跑入榜"], [3, "Colloid", "SOSP 2024", "延迟感知分层", "以实时访问延迟而非纯热度平衡快慢内存层负载", "plugins.h 轻量 DRAM 延迟感知动态准入 + 盘优先队列", "已实跑入榜"], [4, "MQSim", "FAST 2018", "仿真底座", "多队列 NVMe SSD 精细仿真（通道/FTL/TSU/GC/磨损）", "核心盘侧引擎（libmqsim.a 32 通道 4 盘隔离实跑）", "平台底座"], [5, "open-usim / ns-3-ub", "OpenUSim v2.1", "仿真底座", "灵衢 UnifiedBus 5 层协议栈、CBFC/PFC、TPG 多路径与 VL 仲裁", "核心网络引擎（libns3.44-unified-bus 4 交换机逐包实跑）", "平台底座"], [6, "IODA", "SOSP 2021", "尾延预测快切", "NVMe 确定性窗口 + 繁忙盘感知跨副本重构读快切", "SelectTargetSsd 主盘写忙快切最闲盘 + 1.25× 校验成本", "已实跑入榜"], [7, "CacheGen", "SIGCOMM 2024", "压缩与编码", "KV 张量分布感知算术编码 + 网络拥塞自适应切压缩档", "plugins.h 实时读 ns-3-ub 队列改写包长 + GPU 编解码记账", "已实跑入榜"], [8, "AITURBO / Grouped I/O", "FAST 2026", "语义分组调度", "暴露 AI 计算分组语义，主机写合并去冗余与高优隔离", "plugins.h 后台 Checkpoint 写合并 + VL 1 / URGENT 隔离", "已实跑入榜"], [9, "SimAI", "NSDI 2025", "仿真与基准", "基于 ns-3 的大规模 LLM 训练算网混合仿真方法", "方法论参考（混合事件仿真 + 关键路径抽象对齐真机）", "方法论参考"], [10, "ASTRA-sim & Chakra", "Meta / GT", "仿真与基准", "计算执行图（DAG Trace）与底层网络仿真解耦范式", "可扩展接入计算侧 Trace 输入替代合成负载", "待接入扩展"], [11, "DeepSeek 3FS (CRAQ)", "DeepSeek", "多副本均衡", "基于 CRAQ 链式复制的多副本任意最闲盘均衡读", "真实 2 副本 MQSim 双盘写 + 最闲副本读 + 4 路 UB", "已实跑入榜"], [12, "ByteDance Pre-training Pipeline", "OSDI 2026 Best Paper", "计算数据流水", "异步预取与多线程数据流水线消除大规模预训练步障空转", "计算侧提前预取扩大 compute_mask_us 掩盖窗口", "待接入扩展"], [13, "LinnOS", "OSDI 2020", "尾延预测快切", "亚微秒轻量神经网络预测黑盒 SSD 延迟驱动读快切", "在 SelectTargetSsd 用延迟预测阈值触发副本快切", "待接入扩展"], [14, "ReFlex", "ASPLOS 2017", "网盘 QoS 隔离", "远端闪存网络-存储联合调度、写限流保护前台读 SLO", "后台 Checkpoint 写令牌限速 + VL 1/7 与盘优先级隔离", "已实跑入榜"], [15, "Accelergy + Timeloop", "MIT", "能耗建模", "可组合的事件驱动体系结构动态/静态能耗记账框架", "已吸收至 src/metrics.h 线性功耗核算公式", "方法论参考"], [16, "MLPerf Storage (v1–v3)", "MLCommons", "行业基准", "模拟 H100 训练读与 Llama3-70B/405B Checkpoint 行业标准", "已对齐至本平台 Llama3-70B 2 MiB Checkpoint 负载口径", "已对齐基准"], [17, "TTFlash", "FAST 2017", "尾延预测快切", "利用盘阵奇偶校验即时重构屏蔽单盘 GC 尾延迟", "与 IODA 同类，可扩展盘级重构延迟与奇偶校验写开销", "待接入扩展"], [18, "MittOS", "SOSP 2017", "网盘 QoS 隔离", "SLO 感知的 OS 快速拒绝接口，毫秒级尾延快切副本", "在存储入口超阈值直接返回 busy 触发上层重算或快切", "待接入扩展"], [19, "Homa", "SIGCOMM 2018", "网络传输", "接收端驱动、SRPT 最短剩余任务优先的极低延迟传输", "可在 ns-3-ub 映射短块 KV 高优 VL 与接收端准入控制", "待接入扩展"], [20, "Tassel", "SIGCOMM 2024", "网络传输", "RDMA 网卡高速精确发包限速与微突发整形", "在 ns-3-ub 启用动态包率控制（PRC）削峰填谷", "待接入扩展"], [21, "D2FQ / FLIN", "FAST'21 / ISCA'18", "盘内公平调度", "利用 NVMe WRR 与盘内流公平调度抑制读写互相饿死", "映射至 MQSim 盘内多流权重调度（TSU 策略扩展）", "待接入扩展"], [22, "SILK", "ATC 2019", "后台整理调度", "低负载窗口机会主义 Compaction 调度与高优抢占", "在盘侧低负载间隙触发整理/刷脏，忙时立即让路", "待接入扩展"], [23, "ZNS SSD", "ATC'21 / FAST'21", "新盘接口/介质", "分区命名空间主机控制顺序追加写，消除传统 FTL GC 写放大", "mqsim_bridge.cpp 每盘顺序 Zone 指针 + 1.05 WAF + 省 OP", "已实跑入榜"], [24, "SHADE / PECAN", "FAST'23 / ATC'24", "语义缓存调度", "深度学习训练样本重要性感知缓存与数据预处理动态调度", "按样本/KV 重要性分数替代均匀哈希驱动热层替换", "待接入扩展"], [25, "BaM", "ASPLOS 2023", "GPU 直连存储", "GPU 线程绕过 CPU 直接发起高并发 NVMe 细粒度访问", "去除主机软件栈固定开销，增大单卡在途队列深度", "待接入扩展"], [26, "Kangaroo / Sibyl", "SOSP'21 / ISCA'22", "缓存准入与放置", "闪存小对象缓存准入控写放大 + 强化学习混合介质放置", "在热层/冷层之间加入准入过滤阈值以抑制低价值写入", "待接入扩展"], [27, "Tectonic / HACFS / f4", "FAST/OSDI", "分层与纠删码", "多租户存储动态并发控制 + 冷热双纠删码降空间成本", "冷块转低冗余 EC（1.25×），热块保高吞吐副本", "待接入扩展"], [28, "HA-CSD + DietGPU", "CSD / Meta", "近存硬件卸载", "盘内 ASIC 硬件低功耗压缩 + GPU 轻量无损压缩协同", "plugins.h 网传 0.65× / 盘内 0.38× + 18 pJ/B ASIC 能耗", "已实跑入榜"], [29, "C3 / PriorityMeister", "NSDI'15 / SoCC'14", "多副本与端到端QoS", "自适应副本选择公式 + 共享网络存储端到端尾延迟配置", "扩展多副本打分函数与跨层限速参数联合求解", "待接入扩展"], [30, "FEMU / SimpleSSD / IO500", "系统与基准", "仿真与基准对照", "全系统 QEMU SSD 仿真参考与 HPC 存储双维天梯榜", "用于校准稳态预热（SNIA/FIO）与外部体系对照", "方法论参考"]];
+
+  const byKey = Object.fromEntries(METHODS.map(m => [m.key, m]));
+  const BASE = byKey["baseline"];
+
+  let selectedKeys = ["cachegen_plus_mooncake", "combo_cachegen_zns_reflex", "combo_cachegen_colloid_rackblox_zns"];
+  let perfView = "lat_thr";
+  let tableFilter = "all";
+  let cardFilter = "all";
+  let filter30Status = "all";
+  let search30Query = "";
+
+  const AXES = ["低时延", "高吞吐", "长寿命", "低功耗", "低成本"];
+
+  function polar(cx, cy, r, idx) {
+    const a = -Math.PI / 2 + (idx * 2 * Math.PI) / 5;
+    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  }
+  function poly(cx, cy, maxR, scores) {
+    return scores.map((s, i) => polar(cx, cy, (s / 100) * maxR, i).map(v => v.toFixed(1)).join(",")).join(" ");
+  }
+
+  function rankBadge(r) {
+    if (r === "基线") return `<span class="tag t-base">基线</span>`;
+    if (r === "前沿外推") return `<span class="tag t-expand">前沿外推</span>`;
+    if (r === "前沿折衷") return `<span class="tag t-front">前沿折衷</span>`;
+    return `<span class="tag t-dom">被支配</span>`;
+  }
+
+  function catBadge(c) {
+    if (c === "baseline") return `<span class="tag t-base">基线</span>`;
+    if (c === "combo") return `<span class="tag t-combo">组合</span>`;
+    return `<span class="tag t-single">单项</span>`;
+  }
+
+  function renderRadar() {
+    const cx = 230, cy = 165, maxR = 114;
+    let svg = "";
+    [0.25, 0.5, 0.75, 1.0].forEach(lvl => {
+      const pts = AXES.map((_, i) => polar(cx, cy, maxR * lvl, i).map(v => v.toFixed(1)).join(",")).join(" ");
+      svg += `<polygon points="${pts}" fill="none" stroke="${lvl === 1 ? '#cbd5e1' : '#e5e7eb'}" stroke-width="1"/>`;
+    });
+    AXES.forEach((lbl, i) => {
+      const [x, y] = polar(cx, cy, maxR, i);
+      const [lx, ly] = polar(cx, cy, maxR + 24, i);
+      svg += `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#e5e7eb"/>`;
+      svg += `<text x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" fill="#1f2328">${lbl}</text>`;
+    });
+
+    // Always draw baseline dashed contour
+    svg += `<polygon points="${poly(cx, cy, maxR, BASE.scores)}" fill="rgba(100,116,139,0.10)" stroke="#64748b" stroke-width="1.5" stroke-dasharray="5,3"/>`;
+
+    selectedKeys.forEach(k => {
+      const m = byKey[k];
+      if (!m || k === "baseline") return;
+      svg += `<polygon points="${poly(cx, cy, maxR, m.scores)}" fill="${m.color}22" stroke="${m.color}" stroke-width="2.2"/>`;
+      m.scores.forEach((s, i) => {
+        const [px, py] = polar(cx, cy, (s / 100) * maxR, i);
+        svg += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3.3" fill="${m.color}"/>`;
+      });
+    });
+
+    // Bottom legend (wrap into 2 rows if needed)
+    const items = [{ name: "Baseline (虚线)", color: "#64748b", dash: true }, ...selectedKeys.filter(k => k !== "baseline").map(k => ({ name: byKey[k].key, color: byKey[k].color, dash: false }))];
+    items.forEach((it, idx) => {
+      const row = Math.floor(idx / 2);
+      const col = idx % 2;
+      const lx = 18 + col * 222;
+      const ly = 324 + row * 19;
+      svg += `<line x1="${lx}" y1="${ly}" x2="${lx + 15}" y2="${ly}" stroke="${it.color}" stroke-width="2.3" ${it.dash ? 'stroke-dasharray="4,2"' : ''}/>`;
+      svg += `<text x="${lx + 20}" y="${ly + 4}" font-size="10.8" fill="#1f2328">${it.name}</text>`;
+    });
+
+    document.getElementById("radarSvg").innerHTML = svg;
+    document.getElementById("radarSelectedCount").textContent = `当前叠图：${selectedKeys.length} 项`;
+
+    // Selection summary strip
+    const names = selectedKeys.map(k => `<strong>${byKey[k].title}</strong>（${byKey[k].rank}）`).join(" ｜ ");
+    const frontierList = METHODS.filter(m => m.rank === "前沿外推" || m.rank === "前沿折衷").map(m => `<code>${m.key}</code>`).join("、");
+    document.getElementById("selectionSummary").innerHTML =
+      `<div><strong>当前对比组：</strong>${names || "仅 Baseline"}</div>` +
+      `<div style="margin-top:4px;color:var(--muted);font-size:12.8px;">全量 14 组自动帕累托判定结果：非支配前沿共 7 项（${frontierList}）；其余 6 项在 5 维上均被前沿方案严格支配。其中自选组合 <code>combo_cachegen_colloid_rackblox_zns</code> 在全部 5 个维度上超越了 <code>cachegen_plus_mooncake</code>，零 DRAM 组合 <code>combo_cachegen_zns_reflex</code> 拿下了最低成本（29.8）与极低功耗（83.2 W）。</div>`;
+  }
+
+  function renderPerfChart() {
+    let svg = "";
+    const W = 540, H = 345;
+    if (perfView === "lat_thr") {
+      // X = Throughput (0..20 GB/s), Y = FG KV P99 (log scale 0.6..20ms, inverted so top-right = better)
+      const xMap = v => 56 + (Math.min(20, v) / 20) * 456;
+      const yMap = v => {
+        const lo = Math.log(0.65), hi = Math.log(20.0);
+        const t = (Math.log(Math.max(0.65, Math.min(20.0, v))) - lo) / (hi - lo);
+        return 30 + t * 265; // lower latency at top!
+      };
+      [0, 5, 10, 15, 20].forEach(v => {
+        const x = xMap(v);
+        svg += `<line x1="${x}" y1="24" x2="${x}" y2="295" stroke="#eef0f2"/>`;
+        svg += `<text x="${x}" y="311" text-anchor="middle" font-size="10.5" fill="#57606a">${v}</text>`;
+      });
+      [0.8, 1.5, 3, 6, 12, 18].forEach(v => {
+        const y = yMap(v);
+        svg += `<line x1="56" y1="${y.toFixed(1)}" x2="512" y2="${y.toFixed(1)}" stroke="#eef0f2"/>`;
+        svg += `<text x="49" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="10.5" fill="#57606a">${v}</text>`;
+      });
+      svg += `<line x1="56" y1="295" x2="516" y2="295" stroke="#57606a" stroke-width="1.2"/>`;
+      svg += `<line x1="56" y1="20" x2="56" y2="295" stroke="#57606a" stroke-width="1.2"/>`;
+      svg += `<text x="286" y="332" text-anchor="middle" font-size="11.5" fill="#1f2328">有效逻辑吞吐量 (GB/s) &rarr; 越右越优</text>`;
+      svg += `<text x="15" y="160" text-anchor="middle" font-size="11.5" fill="#1f2328" transform="rotate(-90 15 160)">前台 KV P99 时延 (ms, 对数) &larr; 越上越优</text>`;
+
+      METHODS.forEach(m => {
+        const cx = xMap(m.thr), cy = yMap(m.fg_p99);
+        const sel = selectedKeys.includes(m.key);
+        const op = sel ? "1" : "0.45";
+        if (m.category === "combo") {
+          svg += `<polygon points="${cx},${cy-6.5} ${cx+6.5},${cy} ${cx},${cy+6.5} ${cx-6.5},${cy}" fill="${m.color}" opacity="${op}" stroke="${sel ? '#111' : 'none'}" stroke-width="1.2"/>`;
+        } else if (m.key === "baseline") {
+          svg += `<rect x="${cx-5}" y="${cy-5}" width="10" height="10" fill="${m.color}"/>`;
+        } else {
+          svg += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${sel ? 5.5 : 4.2}" fill="${m.color}" opacity="${op}" stroke="${sel ? '#111' : 'none'}" stroke-width="1.2"/>`;
+        }
+        if (sel || m.key === "baseline" || m.rank === "前沿折衷" || m.rank === "前沿外推") {
+          const shortLbl = m.key.replace("_sigcomm24","").replace("_fast25","").replace("_sosp23","").replace("_sosp24","").replace("_sosp21","").replace("_fast26","").replace("_atc21","").replace("_asplos17","").replace("combo_cachegen_","cg+");
+          const dx = m.thr > 15 ? -10 : 8;
+          const anchor = m.thr > 15 ? "end" : "start";
+          const dy = m.key === "combo_cachegen_zns_reflex" ? 13 : (m.key === "cachegen_sigcomm24" ? -7 : 4);
+          svg += `<text x="${(cx + dx).toFixed(1)}" y="${(cy + dy).toFixed(1)}" text-anchor="${anchor}" font-size="${sel ? 10.5 : 9.5}" font-weight="${sel ? 700 : 500}" fill="${sel ? m.color : '#57606a'}">${shortLbl}</text>`;
+        }
+      });
+      svg += `<text x="510" y="34" text-anchor="end" font-size="10" fill="#57606a">菱形=组合 · 圆点=单项 · 方块=基线</text>`;
+    } else if (perfView === "pwr_cost") {
+      // X = Cost (0..210), Y = Power (50..240W); lower-left = better
+      const xMap = v => 56 + (Math.min(210, v) / 210) * 456;
+      const yMap = v => 295 - ((Math.min(240, Math.max(50, v)) - 50) / 190) * 265;
+      [0, 50, 100, 150, 200].forEach(v => {
+        const x = xMap(v);
+        svg += `<line x1="${x}" y1="24" x2="${x}" y2="295" stroke="#eef0f2"/>`;
+        svg += `<text x="${x}" y="311" text-anchor="middle" font-size="10.5" fill="#57606a">${v}</text>`;
+      });
+      [60, 100, 140, 180, 220].forEach(v => {
+        const y = yMap(v);
+        svg += `<line x1="56" y1="${y.toFixed(1)}" x2="512" y2="${y.toFixed(1)}" stroke="#eef0f2"/>`;
+        svg += `<text x="49" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="10.5" fill="#57606a">${v}</text>`;
+      });
+      svg += `<line x1="56" y1="295" x2="516" y2="295" stroke="#57606a" stroke-width="1.2"/>`;
+      svg += `<line x1="56" y1="20" x2="56" y2="295" stroke="#57606a" stroke-width="1.2"/>`;
+      svg += `<text x="286" y="332" text-anchor="middle" font-size="11.5" fill="#1f2328">空间与介质成本指数（基线=100） &larr; 越左越省钱</text>`;
+      svg += `<text x="15" y="160" text-anchor="middle" font-size="11.5" fill="#1f2328" transform="rotate(-90 15 160)">全链路功耗 (W) &larr; 越下越省电</text>`;
+
+      METHODS.forEach(m => {
+        const cx = xMap(m.cost), cy = yMap(m.pwr);
+        const sel = selectedKeys.includes(m.key);
+        const op = sel ? "1" : "0.48";
+        if (m.category === "combo") {
+          svg += `<polygon points="${cx},${cy-6.5} ${cx+6.5},${cy} ${cx},${cy+6.5} ${cx-6.5},${cy}" fill="${m.color}" opacity="${op}" stroke="${sel ? '#111' : 'none'}" stroke-width="1.2"/>`;
+        } else {
+          svg += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${sel ? 5.5 : 4.2}" fill="${m.color}" opacity="${op}" stroke="${sel ? '#111' : 'none'}" stroke-width="1.2"/>`;
+        }
+        if (sel || m.key === "baseline" || m.cost > 120 || m.cost < 55) {
+          const shortLbl = m.key.replace("_sigcomm24","").replace("_fast25","").replace("_sosp24","").replace("_sosp21","").replace("_atc21","").replace("combo_cachegen_","cg+");
+          const anchor = m.cost > 160 ? "end" : "start";
+          const dx = m.cost > 160 ? -8 : 7;
+          const dy = m.key === "cachegen_sigcomm24" ? 13 : (m.key === "combo_cachegen_zns_reflex" ? -7 : 3);
+          svg += `<text x="${(cx + dx).toFixed(1)}" y="${(cy + dy).toFixed(1)}" text-anchor="${anchor}" font-size="${sel ? 10.5 : 9.3}" font-weight="${sel ? 700 : 500}" fill="${sel ? m.color : '#57606a'}">${shortLbl}</text>`;
+        }
+      });
+    } else {
+      // Horizontal bars for real MQSim flash read + write pages across all 14 configs
+      const maxP = 52000;
+      METHODS.forEach((m, idx) => {
+        const y = 12 + idx * 22.8;
+        const wR = (m.rd / maxP) * 320;
+        const wW = (m.wr / maxP) * 320;
+        const sel = selectedKeys.includes(m.key);
+        const op = sel ? "1" : "0.52";
+        const shortLbl = m.key.replace("combo_cachegen_","cg+").replace("_sigcomm24","").replace("_fast25","").replace("_sosp23","").replace("_sosp24","").replace("_sosp21","").replace("_fast26","").replace("_atc21","").replace("_asplos17","");
+        svg += `<g opacity="${op}">`;
+        svg += `<text x="150" y="${(y + 13).toFixed(1)}" text-anchor="end" font-size="10.2" font-weight="${sel ? 700 : 500}" fill="#1f2328">${shortLbl}</text>`;
+        svg += `<rect x="156" y="${y.toFixed(1)}" width="${wR.toFixed(1)}" height="7.5" fill="#1d4e89"/>`;
+        svg += `<rect x="156" y="${(y + 8.5).toFixed(1)}" width="${wW.toFixed(1)}" height="7.5" fill="#c2410c"/>`;
+        svg += `<text x="${(160 + Math.max(wR, wW)).toFixed(1)}" y="${(y + 12).toFixed(1)}" font-size="9.2" fill="#57606a">${(m.rd/1000).toFixed(1)}k / ${(m.wr/1000).toFixed(1)}k</text>`;
+        svg += `</g>`;
+      });
+      svg += `<rect x="156" y="333" width="10" height="7" fill="#1d4e89"/><text x="170" y="340" font-size="10" fill="#57606a">MQSim 实测闪存读页</text>`;
+      svg += `<rect x="286" y="333" width="10" height="7" fill="#c2410c"/><text x="300" y="340" font-size="10" fill="#57606a">MQSim 实测闪存写页</text>`;
+    }
+    document.getElementById("perfSvg").innerHTML = svg;
+  }
+
+  function renderTable() {
+    const rows = METHODS.filter(m => {
+      if (tableFilter === "frontier") return m.rank === "前沿外推" || m.rank === "前沿折衷" || m.key === "baseline";
+      if (tableFilter === "single") return m.category === "single" || m.key === "baseline";
+      if (tableFilter === "combo") return m.category === "combo" || m.key === "baseline";
+      return true;
+    });
+    document.getElementById("boardBody").innerHTML = rows.map(m => {
+      const checked = selectedKeys.includes(m.key);
+      const domTxt = m.dominated_by.length ? `被 ${m.dominated_by[0]} 等支配` : (m.key === "baseline" ? "参照基线" : "非支配前沿");
+      return `<tr class="${checked ? 'selected' : ''}" data-row="${m.key}">
+        <td style="text-align:center;">
+          ${m.key === "baseline" ? '<span style="color:#94a3b8;">虚线</span>' : `<input type="checkbox" data-chk="${m.key}" ${checked ? "checked" : ""}/>`}
+        </td>
+        <td><strong style="color:${m.color};">${m.key}</strong></td>
+        <td>${catBadge(m.category)}</td>
+        <td>${rankBadge(m.rank)}</td>
+        <td><strong>${m.fg_p99.toFixed(2)}</strong></td>
+        <td>${m.all_p99.toFixed(2)}</td>
+        <td>${m.thr.toFixed(2)}</td>
+        <td>${m.end.toFixed(2)}</td>
+        <td>${m.pwr.toFixed(1)}</td>
+        <td>${m.cost.toFixed(1)}</td>
+        <td>${m.ub_ms.toFixed(2)}</td>
+        <td style="font-size:12px;color:var(--muted);">${domTxt}</td>
+      </tr>`;
+    }).join("");
+  }
+
+  function renderCards() {
+    const list = METHODS.filter(m => {
+      if (m.key === "baseline") return false;
+      if (cardFilter === "single") return m.category === "single";
+      if (cardFilter === "combo") return m.category === "combo";
+      return true;
+    });
+    document.getElementById("cardsGrid").innerHTML = list.map(m => {
+      const cls = (m.category === "combo" ? "is-combo " : "") + ((m.rank === "前沿折衷" || m.rank === "前沿外推") ? "is-front" : "");
+      return `<div class="m-card ${cls}" id="card-${m.key}">
+        <div class="m-card-top">
+          <h3 style="color:${m.color};">${m.title}</h3>
+          <div style="display:flex;gap:4px;">${catBadge(m.category)}${rankBadge(m.rank)}</div>
+        </div>
+        <div class="m-paper">${m.paper} ｜ 前台 KV P99: <strong>${m.fg_p99.toFixed(2)} ms</strong> · 吞吐: <strong>${m.thr.toFixed(2)} GB/s</strong> · 寿命: <strong>${m.end.toFixed(2)} 年</strong> · 功耗: <strong>${m.pwr.toFixed(1)} W</strong> · 成本: <strong>${m.cost.toFixed(1)}</strong></div>
+        <div class="mini-bars">
+          ${AXES.map((ax, i) => `
+            <div class="mb-cell">
+              <div>${ax}</div>
+              <div class="mb-bar-bg"><div class="mb-bar-fg" style="width:${m.scores[i]}%;background:${m.color};"></div></div>
+            </div>`).join("")}
+        </div>
+        <div class="m-sec-lbl">具体修改点（对应仿真仓代码与配置）：</div>
+        <ul class="m-mods">${m.mods.map(x => `<li>${x}</li>`).join("")}</ul>
+        <div class="m-why"><strong>为什么有效与代价分析：</strong>${m.why}</div>
+        <button class="btn" data-focus="${m.key}">在上方雷达图高亮查看</button>
+      </div>`;
+    }).join("");
+  }
+
+  function renderAll30() {
+    const q = search30Query.trim().toLowerCase();
+    const rows = ALL_30.filter(r => {
+      if (filter30Status !== "all" && r[6] !== filter30Status) return false;
+      if (q && !r.join(" ").toLowerCase().includes(q)) return false;
+      return true;
+    });
+    document.getElementById("table30Body").innerHTML = rows.map(r => {
+      const stCls = r[6] === "已实跑入榜" ? "t-done" : (r[6] === "平台底座" || r[6] === "已对齐基准" ? "t-eng" : "t-todo");
+      return `<tr>
+        <td><strong>#${r[0]}</strong></td>
+        <td><strong>${r[1]}</strong></td>
+        <td style="white-space:nowrap;">${r[2]}</td>
+        <td><span class="tag t-single">${r[3]}</span></td>
+        <td>${r[4]}</td>
+        <td style="color:var(--muted);">${r[5]}</td>
+        <td><span class="tag ${stCls}">${r[6]}</span></td>
+      </tr>`;
+    }).join("");
+  }
+
+  function syncAll() {
+    renderRadar();
+    renderPerfChart();
+    renderTable();
+  }
+
+  // Event listeners
+  document.getElementById("presetBar").addEventListener("click", e => {
+    const b = e.target.closest("button[data-preset]");
+    if (!b) return;
+    document.querySelectorAll("#presetBar .btn").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    const p = b.dataset.preset;
+    if (p === "combos") selectedKeys = ["cachegen_plus_mooncake", "combo_cachegen_zns_reflex", "combo_cachegen_colloid_rackblox_zns"];
+    else if (p === "frontier") selectedKeys = ["aiturbo_fast26", "hacsd_dietgpu", "combo_cachegen_zns_reflex", "combo_cachegen_colloid_rackblox_zns"];
+    else if (p === "compress") selectedKeys = ["cachegen_sigcomm24", "hacsd_dietgpu", "combo_cachegen_zns_reflex"];
+    else if (p === "tier") selectedKeys = ["mooncake_fast25", "colloid_sosp24", "combo_cachegen_colloid_rackblox_zns"];
+    else if (p === "disk") selectedKeys = ["zns_ssd_atc21", "ioda_sosp21", "rackblox_sosp23", "3fs_craq"];
+    syncAll();
+  });
+
+  document.getElementById("perfTabs").addEventListener("click", e => {
+    const b = e.target.closest("button[data-view]");
+    if (!b) return;
+    perfView = b.dataset.view;
+    document.querySelectorAll("#perfTabs .btn").forEach(x => x.classList.toggle("active", x === b));
+    renderPerfChart();
+  });
+
+  document.getElementById("tableFilter").addEventListener("click", e => {
+    const b = e.target.closest("button[data-f]");
+    if (!b) return;
+    tableFilter = b.dataset.f;
+    document.querySelectorAll("#tableFilter .btn").forEach(x => x.classList.toggle("active", x === b));
+    renderTable();
+  });
+
+  document.getElementById("boardBody").addEventListener("click", e => {
+    const chk = e.target.closest("input[data-chk]");
+    if (chk) {
+      const k = chk.dataset.chk;
+      if (chk.checked) {
+        if (!selectedKeys.includes(k)) {
+          if (selectedKeys.length >= 4) selectedKeys.shift();
+          selectedKeys.push(k);
+        }
+      } else {
+        selectedKeys = selectedKeys.filter(x => x !== k);
+      }
+      document.querySelectorAll("#presetBar .btn").forEach(x => x.classList.remove("active"));
+      syncAll();
+      return;
+    }
+    const tr = e.target.closest("tr[data-row]");
+    if (tr && tr.dataset.row !== "baseline") {
+      const card = document.getElementById("card-" + tr.dataset.row);
+      if (card) card.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  });
+
+  document.getElementById("cardFilter").addEventListener("click", e => {
+    const b = e.target.closest("button[data-cf]");
+    if (!b) return;
+    cardFilter = b.dataset.cf;
+    document.querySelectorAll("#cardFilter .btn").forEach(x => x.classList.toggle("active", x === b));
+    renderCards();
+  });
+
+  document.getElementById("cardsGrid").addEventListener("click", e => {
+    const b = e.target.closest("button[data-focus]");
+    if (!b) return;
+    selectedKeys = [b.dataset.focus];
+    document.querySelectorAll("#presetBar .btn").forEach(x => x.classList.remove("active"));
+    syncAll();
+    document.getElementById("sec-viz").scrollIntoView({ behavior: "smooth" });
+  });
+
+  document.getElementById("search30").addEventListener("input", e => {
+    search30Query = e.target.value;
+    renderAll30();
+  });
+  document.querySelectorAll("button[data-s30]").forEach(b => {
+    b.addEventListener("click", () => {
+      filter30Status = b.dataset.s30;
+      document.querySelectorAll("button[data-s30]").forEach(x => x.classList.toggle("active", x === b));
+      renderAll30();
+    });
+  });
+
+  syncAll();
+  renderCards();
+  renderAll30();
+})();
+</script>
+</body>
+</html>

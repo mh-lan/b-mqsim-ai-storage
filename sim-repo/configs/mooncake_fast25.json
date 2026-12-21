@@ -1,5 +1,6 @@
 {
   "name": "mooncake_fast25",
+  "category": "single",
   "paper_ref": "papers/02_mooncake_fast25.md",
   "scenario": "Llama3-70B_8GPU_4SSD_4x100G_UB",
   "ub_topo_dir": "configs/ub_topo_4rail",
