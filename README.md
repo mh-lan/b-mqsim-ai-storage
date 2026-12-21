@@ -9,7 +9,7 @@
 ## 一、离线演示页面入口
 
 1. **方案与基线流程说明页**：[spec/leadership_briefing.html](spec/leadership_briefing.html)（含 Baseline 端到端时序图、方法改动定位图、5 维雷达图与架构/公式边界说明）
-2. **完整 30 篇调研拆解 + 10 单项 / 3 组合天梯榜演示页**：[spec/leaderboard_demo.html](spec/leaderboard_demo.html)（含 14 组真实 `ns-3-ub + 4 盘 MQSim` 联跑结果、交互雷达图、多维性能图、**6 层架构改动点全景统计矩阵与柱状图**、参照说明页详度的**逐方法耗时/时序/6 模块三图详拆**，以及 30 篇全量拆解总表）
+2. **完整 30 篇调研拆解 + 10 单项 / 3 组合天梯榜演示页**：[spec/leaderboard_demo.html](spec/leaderboard_demo.html)（含 14 组真实 `ns-3-ub + 4 盘 MQSim` 联跑结果、交互雷达图、多维性能图、**L1–L6 架构分层定义与端到端架构改动热力图**、参照说明页详度的**逐方法耗时/时序/6 模块三图详拆**，以及 30 篇全量拆解总表）
 
 ---
 
