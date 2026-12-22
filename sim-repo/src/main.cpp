@@ -13,7 +13,7 @@
 #include <unordered_map>
 #include <vector>
 
-// 无 ns-3-ub 编译环境时的轻量备选入口（仍链接真实 4 盘 MQSim）
+// 无 ns-3-ub 编译环境时的轻量备选入口（仍链接真实 4 盘 MQSim + 真实字节级缓存仿真）
 int main(int argc, char** argv) {
     SimConfig cfg;
     std::string out_path;
@@ -22,6 +22,16 @@ int main(int argc, char** argv) {
         return 1;
     }
     if (argc >= 3) out_path = argv[2];
+    for (int i = 3; i < argc; ++i) {
+        std::string arg = argv[i];
+        if (arg == "--override" && i + 1 < argc) {
+            std::string kv = argv[++i];
+            auto eq = kv.find('=');
+            if (eq != std::string::npos) {
+                apply_kv_override(cfg, kv.substr(0, eq), kv.substr(eq + 1));
+            }
+        }
+    }
 
     UbNetworkAdapter ub_net(cfg);
     CompressionPlugin comp(cfg);
@@ -45,12 +55,12 @@ int main(int argc, char** argv) {
         if (r.op == OpType::READ) {
             r.net_us = ub_net.transfer_us(r, static_cast<double>(done_ns) / 1000.0, r.wire_bytes);
         }
-        r.total_us = r.codec_us + r.net_us + r.disk_us;
+        r.total_us = r.host_us + r.codec_us + r.net_us + r.disk_us;
         max_end_us = std::max(max_end_us, r.arrive_us + r.total_us);
         done.push_back(r);
     });
 
-    auto workload = generate_llama3_70b_workload(cfg);
+    auto workload = generate_deepseek_v41_workload(cfg);
     for (auto r : workload) {
         double now_us = r.arrive_us;
         comp.apply(r, now_us, ub_net.estimated_queue_us(now_us));
@@ -58,17 +68,17 @@ int main(int argc, char** argv) {
         double dram_lat_us = 0.0;
         if (tier.try_hit_dram(r, 0.0, dram_lat_us) || tier.absorb_write(r, dram_lat_us)) {
             r.disk_us = dram_lat_us;
-            r.net_us  = r.coalesced_skip ? 0.0 : ub_net.transfer_us(r, now_us + r.codec_us + dram_lat_us, r.wire_bytes);
-            r.total_us = r.codec_us + r.disk_us + r.net_us;
+            r.net_us  = r.coalesced_skip ? 0.0 : ub_net.transfer_us(r, now_us + r.host_us + r.codec_us + dram_lat_us, r.wire_bytes);
+            r.total_us = r.host_us + r.codec_us + r.disk_us + r.net_us;
             max_end_us = std::max(max_end_us, r.arrive_us + r.total_us);
             done.push_back(r);
             continue;
         }
 
-        double submit_disk_us = now_us;
+        double submit_disk_us = now_us + r.host_us;
         if (r.op == OpType::WRITE) {
-            r.net_us = ub_net.transfer_us(r, now_us + r.codec_us, r.wire_bytes);
-            submit_disk_us = now_us + r.codec_us + r.net_us;
+            r.net_us = ub_net.transfer_us(r, now_us + r.host_us + r.codec_us, r.wire_bytes);
+            submit_disk_us = now_us + r.host_us + r.codec_us + r.net_us;
         }
         req_map[r.id] = r;
 
@@ -98,7 +108,8 @@ int main(int argc, char** argv) {
         comp.gpu_codec_orig_bytes(),
         comp.csd_codec_orig_bytes(),
         comp.avg_disk_ratio(),
-        real_waf);
+        real_waf,
+        tier.simulated_hit_pct());
 
     std::ostringstream js;
     js << std::fixed << std::setprecision(2)
@@ -107,7 +118,7 @@ int main(int argc, char** argv) {
        << "  \"category\": \"" << cfg.category << "\",\n"
        << "  \"paper_ref\": \"" << cfg.paper_ref << "\",\n"
        << "  \"scenario\": \"" << cfg.scenario << "\",\n"
-       << "  \"sim_backend\": \"ub_net_adapter + real_MQSim(4-SSD)\",\n"
+       << "  \"sim_backend\": \"ub_net_adapter + real_CacheSim + real_MQSim(4-SSD)\",\n"
        << "  \"completed_requests\": " << done.size() << ",\n"
        << "  \"ub_tasks_sent\": " << done.size() << ",\n"
        << "  \"ub_packet_drops\": 0,\n"
@@ -115,7 +126,14 @@ int main(int argc, char** argv) {
        << "  \"mqsim_mean_disk_ms\": " << m.mean_disk_ms << ",\n"
        << "  \"mqsim_flash_reads\": " << ms.flash_reads << ",\n"
        << "  \"mqsim_flash_writes\": " << ms.flash_writes << ",\n"
+       << "  \"cache_policy\": \"" << tier.cache_policy_str() << "\",\n"
+       << "  \"cache_hit_pct\": " << m.cache_hit_pct << ",\n"
        << "  \"dram_pool_hits\": " << tier.dram_hits() << ",\n"
+       << "  \"ttft_mean_ms\": " << m.ttft_mean_ms << ",\n"
+       << "  \"ttft_p99_ms\": " << m.ttft_p99_ms << ",\n"
+       << "  \"tpot_mean_ms\": " << m.tpot_mean_ms << ",\n"
+       << "  \"tpot_p99_ms\": " << m.tpot_p99_ms << ",\n"
+       << "  \"exposed_stall_p99_ms\": " << m.exposed_stall_p99_ms << ",\n"
        << "  \"latency_mean_ms\": " << m.latency_mean_ms << ",\n"
        << "  \"latency_p99_ms\": " << m.latency_p99_ms << ",\n"
        << "  \"fg_kv_p99_ms\": " << m.fg_kv_p99_ms << ",\n"

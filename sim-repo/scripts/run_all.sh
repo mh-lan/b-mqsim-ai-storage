@@ -48,7 +48,7 @@ else
   RUNNER="./build/ai_storage_sim"
 fi
 
-echo "[3/3] 依次运行全部行业标准场景配置（Llama3-70B 8-GPU + 4×100G UB + 4×3.84TB SSD）..."
+echo "[3/3] 依次运行全部 32 组配置（DeepSeek-V4.1 8-GPU + 4×100G UB + 真实缓存仿真 + 4×3.84TB SSD）..."
 rm -f results/*.json
 for cfg in configs/*.json; do
   name="$(basename "$cfg" .json)"

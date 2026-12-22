@@ -370,15 +370,16 @@
     <a href="#sec-arch">5. 仿真平台架构与边界</a>
     <a href="#sec-next">6. 后续计划</a>
 
-    <a class="toc-link-btn" href="leaderboard_demo.html">查看 10+3 方法完整天梯榜 &rarr;</a>
+    <a class="toc-link-btn" href="leaderboard_demo.html">查看 DeepSeek-V4.1 全量 32 方案天梯榜 &rarr;</a>
 
     <div class="toc-meta">
       <strong>联合引擎</strong><br/>
       <code>open-usim/ns-3-ub</code><br/>
+      <code>CacheSim (libCacheSim)</code><br/>
       <code>CMU-SAFARI/MQSim</code><br/><br/>
-      <strong>基准场景</strong><br/>
-      Llama3-70B 8 卡节点<br/>
-      4&times;100G UB + 4&times;3.84TB SSD
+      <strong>最新实跑天梯场景</strong><br/>
+      DeepSeek-V4.1 8 卡节点<br/>
+      TTFT/TPOT + 32 方案 + 敏感性扫描
     </div>
   </aside>
 
@@ -390,9 +391,9 @@
         面向大模型推理与训练存储选型，将 <code>open-usim/ns-3-ub</code>（UB 网络仿真器）与 <code>CMU-SAFARI/MQSim</code>（NVMe/NAND 盘仿真器）单进程联动，在同一基准负载下，从<strong>时延、吞吐、盘寿命、功耗、成本</strong> 5 个维度横向比较各类调度与介质方案。
       </p>
       <div class="meta-bar">
-        <span><strong>运行后端：</strong>真实 ns-3-ub 逐包仿真 + 真实 4 盘 MQSim 闪存仿真</span>
-        <span><strong>实测开销：</strong>笔记本 CPU 单次约 2 秒 · 峰值内存约 190 MB</span>
-        <span><strong>完整榜单：</strong><a href="leaderboard_demo.html" style="color:var(--native);font-weight:600;">30 篇调研拆解 + 10 单项 / 3 组合实跑天梯榜</a></span>
+        <span><strong>运行后端：</strong>真实 ns-3-ub + 字节级缓存引擎 + 真实 4 盘 MQSim</span>
+        <span><strong>实测开销：</strong>单次约 2.5 秒 · 峰值内存约 190 MB</span>
+        <span><strong>完整榜单：</strong><a href="leaderboard_demo.html" style="color:var(--native);font-weight:600;">DeepSeek-V4.1 全量 32 方案（24 单项 + 7 组合）+ TTFT/TPOT + 敏感性扫描</a></span>
       </div>
     </header>
 

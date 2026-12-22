@@ -1,6 +1,8 @@
 #pragma once
+#include "cache_sim.h"
 #include "types.h"
 #include <algorithm>
+#include <cmath>
 
 // 插件 1：CacheGen (SIGCOMM'24) 分布感知熵压缩 + UB 队列感知切档
 // 以及插件 10：HA-CSD + DietGPU 盘内硬件压缩卸载
@@ -30,7 +32,6 @@ public:
             total_disk_out_bytes_ += comp;
             total_orig_bytes_ += req.orig_bytes;
         } else if (cfg_.enable_csd_compress) {
-            // DietGPU 轻量无损网传压缩 (0.65x) + CSD 盘内硬件 ASIC 压缩落盘 (0.38x)
             double svc_us = static_cast<double>(req.orig_bytes) / (cfg_.csd_gbps * 1000.0);
             double begin = std::max(start_us, csd_codec_free_us_);
             csd_codec_free_us_ = begin + svc_us;
@@ -68,28 +69,50 @@ private:
     uint64_t high_tier_switches_ = 0;
 };
 
-// 兼容别名
 using CacheGenPlugin = CompressionPlugin;
 
-// 插件 2 & 4：Mooncake (FAST'25) 热内存池 + Colloid (SOSP'24) 延迟感知分层准入
-// 以及插件 6：AITURBO (FAST'26) 语义分组写合并
+// 插件 2 / 4 / 6 / 24 / 26：真实字节级缓存仿真（Mooncake / Colloid / SHADE / Kangaroo）+ AITURBO 分组写合并
 class TierAndGroupPlugin {
 public:
-    explicit TierAndGroupPlugin(const SimConfig& cfg) : cfg_(cfg) {}
+    explicit TierAndGroupPlugin(const SimConfig& cfg) : cfg_(cfg) {
+        if (cfg_.enable_mooncake_pool) {
+            uint64_t cap_bytes = static_cast<uint64_t>(
+                std::max(1.0, cfg_.cache_cap_mb * cfg_.cache_cap_scale) * 1024.0 * 1024.0);
+            CachePolicy pol = parse_cache_policy(cfg_.cache_policy);
+            if (cfg_.enable_colloid_adaptive && cfg_.cache_policy == "sieve") {
+                pol = CachePolicy::COLLOID;
+            }
+            cache_.Init(cap_bytes, pol);
 
-    // 前台 KV 读判定是否由上层 DRAM/UB 内存层直接返回（旁路 SSD）
-    // 当启用 Colloid 时，按当前盘侧负载动态调节准入（仅在盘忙或命中高收益热块时走快层）
+            // 稳态预热：使用同源 Zipf 轨迹预热缓存，若启用压缩则按压缩后字节大小存入（真实体现压缩扩容增益！）
+            double warmup_ratio = cfg_.enable_cachegen ? cfg_.cachegen_ratio
+                                : (cfg_.enable_csd_compress ? cfg_.csd_wire_ratio : 1.0);
+            const int n_keys = std::max(16, cfg_.working_set_keys);
+            auto cdf_prefill = build_zipf_cdf(n_keys, cfg_.zipf_alpha);
+            auto cdf_decode  = build_zipf_cdf(n_keys, cfg_.zipf_alpha + 0.12);
+            for (int i = 0; i < cfg_.cache_warmup_ops; ++i) {
+                bool is_decode = (i % 3 == 0);
+                uint64_t key = sample_zipf_key(static_cast<uint64_t>(i + 77), n_keys,
+                                               cfg_.zipf_alpha + (is_decode ? 0.12 : 0.0),
+                                               is_decode ? cdf_decode : cdf_prefill);
+                uint64_t raw_sz = is_decode ? cfg_.decode_read_bytes : cfg_.kv_read_bytes;
+                uint64_t stored_sz = std::max<uint64_t>(4096ULL, static_cast<uint64_t>(raw_sz * warmup_ratio));
+                double imp = (key <= static_cast<uint64_t>(n_keys / 6)) ? 2.2
+                           : (key <= static_cast<uint64_t>(n_keys / 2) ? 1.2 : 0.6);
+                cache_.WarmupAccess(key, stored_sz, imp);
+            }
+            cache_.ResetStats();
+        }
+    }
+
+    // 前台 KV / Engram 读请求进入真实有状态缓存引擎查询（命中则 2 us 旁路 SSD 直接返回）
     bool try_hit_dram(Request& req, double ssd_backlog_mb, double& dram_lat_us) {
         if (!cfg_.enable_mooncake_pool || req.op != OpType::READ || req.priority != 0) {
             return false;
         }
-        double effective_hit = cfg_.dram_hit_ratio;
-        if (cfg_.enable_colloid_adaptive && ssd_backlog_mb > 6.0) {
-            // 盘侧队列堆积时适当放宽延迟感知热层分流比例以平衡双层访问延迟
-            effective_hit = std::min(0.48, cfg_.dram_hit_ratio + 0.08);
-        }
-        uint64_t bucket = (req.id * 2654435761ULL) % 1000ULL;
-        if (bucket < static_cast<uint64_t>(effective_hit * 1000.0)) {
+        // 使用真实压缩后的 disk_bytes 占据物理缓存字节空间
+        bool hit = cache_.Access(req.cache_key, req.disk_bytes, req.importance, ssd_backlog_mb);
+        if (hit) {
             req.hit_dram_pool = true;
             dram_lat_us = cfg_.dram_access_us;
             dram_hits_++;
@@ -99,7 +122,7 @@ public:
         return false;
     }
 
-    // 写请求吸收：Mooncake 短期 KV 写缓冲吸收 / AITURBO 分组写合并消除中间冗余检查点写
+    // 写请求吸收：AITURBO 主机语义写合并 / Kangaroo 闪存写准入过滤 / Mooncake 短期写缓冲吸收
     bool absorb_write(Request& req, double& lat_us) {
         if (req.op != OpType::WRITE) return false;
         uint64_t bucket = (req.id * 11400714819323198485ULL >> 32) % 1000ULL;
@@ -107,8 +130,17 @@ public:
         if (cfg_.enable_grouped_io &&
             bucket < static_cast<uint64_t>(cfg_.grouped_write_reduce * 1000.0)) {
             req.coalesced_skip = true;
-            lat_us = 15.0; // 主机写缓冲合并耗时
+            lat_us = 15.0;
             grouped_coalesced_++;
+            return true;
+        }
+
+        if (cfg_.enable_flash_admit_filter &&
+            bucket < static_cast<uint64_t>(cfg_.flash_write_filter_ratio * 1000.0)) {
+            req.coalesced_skip = true;
+            lat_us = cfg_.dram_access_us;
+            flash_filtered_++;
+            dram_write_bytes_ += req.disk_bytes;
             return true;
         }
 
@@ -126,14 +158,23 @@ public:
     uint64_t dram_hits() const { return dram_hits_; }
     uint64_t dram_write_absorbed() const { return dram_write_absorbed_; }
     uint64_t grouped_coalesced() const { return grouped_coalesced_; }
+    uint64_t flash_filtered() const { return flash_filtered_; }
     uint64_t dram_read_bytes() const { return dram_read_bytes_; }
     uint64_t dram_write_bytes() const { return dram_write_bytes_; }
+    double   simulated_hit_pct() const { return cache_.hit_ratio() * 100.0; }
+    uint64_t cache_evictions() const { return cache_.evictions(); }
+    uint64_t cache_rejections() const { return cache_.rejections(); }
+    std::string cache_policy_str() const {
+        return cfg_.enable_mooncake_pool ? cache_policy_name(cache_.policy()) : "none";
+    }
 
 private:
     SimConfig cfg_;
+    StatefulCacheSimulator cache_;
     uint64_t dram_hits_ = 0;
     uint64_t dram_write_absorbed_ = 0;
     uint64_t grouped_coalesced_ = 0;
+    uint64_t flash_filtered_ = 0;
     uint64_t dram_read_bytes_ = 0;
     uint64_t dram_write_bytes_ = 0;
 };
