@@ -193,12 +193,15 @@ bool MqsimBridge::Init(bool enable_priority_ooo, bool enable_preempt_gc,
     Device_Parameter_Set::Address_Mapping = SSD_Components::Flash_Address_Mapping_Type::PAGE_LEVEL;
     Device_Parameter_Set::Ideal_Mapping_Table = true;
     Device_Parameter_Set::Plane_Allocation_Scheme = SSD_Components::Flash_Plane_Allocation_Scheme_Type::CWDP;
+    // [METHOD:d2fq_flin | L5 | 开启MQSim原生NVMe优先级乱序调度(URGENT/HIGH队列)]
+    // [METHOD:reflex_asplos17 | L5 | 盘侧NVMe优先级队列+可抢占GC]
     Device_Parameter_Set::Transaction_Scheduling_Policy =
         enable_priority_ooo ? SSD_Components::Flash_Scheduling_Type::PRIORITY_OUT_OF_ORDER
                             : SSD_Components::Flash_Scheduling_Type::OUT_OF_ORDER;
-    // ZNS 顺序分区命名空间无需高 OP 预留与频繁随机 GC
+    // [METHOD:zns_ssd_atc21 | L5 | ZNS分区命名空间将OP预留从7%压至1%并放宽随机GC门限]
     Device_Parameter_Set::Overprovisioning_Ratio = enable_zns ? 0.01 : 0.07;
     Device_Parameter_Set::GC_Exec_Threshold = enable_zns ? 0.01 : 0.05;
+    // [METHOD:silk_atc19 | L5 | 开启可抢占后台GC允许前台高优读打断擦除]
     Device_Parameter_Set::Preemptible_GC_Enabled = (enable_preempt_gc || enable_zns);
     Device_Parameter_Set::GC_Hard_Threshold = 0.005;
     Device_Parameter_Set::Dynamic_Wearleveling_Enabled = true;
@@ -318,8 +321,8 @@ void MqsimBridge::SubmitIO(uint64_t req_id, bool is_read, int priority, uint32_t
     IO_Flow_External* target_flow = (priority == 0) ? impl_->high_flows[s] : impl_->low_flows[s];
 
     uint64_t base_lba = lba_sector;
+    // [METHOD:zns_ssd_atc21 | L5 | 每盘独立单调递增Zone顺序追加写指针，消除随机覆写写放大]
     if (impl_->enable_zns && !is_read) {
-        // ZNS 顺序 Zone 追加写，强制单调递增 LBA 避免随机覆写写放大
         base_lba = impl_->zns_write_ptr[s];
         impl_->zns_write_ptr[s] += (bytes + 511) / 512;
     }

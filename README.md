@@ -40,9 +40,10 @@ b-mqsim-ai-storage/
     ├── configs/*.json                         # 32 组配置（1 基线 + 24 单项方法 + 7 组合方案）
     ├── src/                                   # types / cache_sim / plugins / mqsim_bridge / metrics / main
     ├── ns3_ub_integration/ub-mqsim-example.cc # 真实 ns-3-ub + CacheSim + MQSim 单进程主程序
+    ├── METHOD_CODE_MAP.md                     # 24 单项 + 7 组合的精确源码文件:行号索引（支持 Agent grep）
     ├── results/leaderboard.md                 # 自动生成的 32 组帕累托天梯榜
     ├── results/sensitivity.json               # 4 维 16 网格点敏感性扫描与翻转结果
-    └── scripts/                               # fetch_deps.sh / run_all.sh / update_leaderboard.py / sensitivity_sweep.py
+    └── scripts/                               # fetch_deps.sh / run_all.sh / update_leaderboard.py / sensitivity_sweep.py / gen_code_map.py
 ```
 
 ---

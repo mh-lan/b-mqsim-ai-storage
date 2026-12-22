@@ -335,6 +335,7 @@ inline std::vector<Request> generate_deepseek_v41_workload(const SimConfig& cfg)
         r.arrive_us = static_cast<double>(step) * cfg.burst_interval_us
                     + static_cast<double>(gpu_lane) * cfg.arrival_step_us;
         r.ssd_id = static_cast<uint32_t>(i % ssds);
+        // [METHOD:bam_asplos23 | L1 | GPU直连绕过主机CPU协议栈] 传统主机提交栈 120us，BaM 启用 GPU 直连压至 10us
         r.host_us = cfg.enable_bam_direct ? 10.0 : cfg.host_stack_us;
 
         int mod20 = i % 20;
@@ -344,9 +345,11 @@ inline std::vector<Request> generate_deepseek_v41_workload(const SimConfig& cfg)
             r.req_class = ReqClass::PREFILL_KV;
             r.priority = 0;
             r.orig_bytes = cfg.kv_read_bytes;
+            // [METHOD:astra_chakra | L1 | Chakra计算图算存重叠掩盖(1.35x)]
+            // [METHOD:bytedance_pipeline | L1 | 异步深度预取流水扩大掩盖窗(1.75x)]
             r.compute_mask_us = cfg.prefill_mask_us * cfg.compute_mask_mult;
             r.cache_key = sample_zipf_key(static_cast<uint64_t>(i + 1001), n_keys, cfg.zipf_alpha, cdf_prefill);
-            // 前 15% 排名为共享系统前缀，赋予更高语义重要性分（供 SHADE 识别）
+            // [METHOD:shade_pecan | L1+L3 | 标注前缀语义重要性分] 前 15% 共享系统前缀赋予 2.2 高重要性分
             r.importance = (r.cache_key <= static_cast<uint64_t>(n_keys / 6)) ? 2.2
                          : (r.cache_key <= static_cast<uint64_t>(n_keys / 2) ? 1.2 : 0.6);
         } else if (mod20 < 15) {
@@ -355,6 +358,8 @@ inline std::vector<Request> generate_deepseek_v41_workload(const SimConfig& cfg)
             r.req_class = ReqClass::DECODE_ENGRAM;
             r.priority = 0;
             r.orig_bytes = cfg.decode_read_bytes;
+            // [METHOD:astra_chakra | L1 | Decode层间计算掩盖窗×1.35]
+            // [METHOD:bytedance_pipeline | L1 | Decode异步预取掩盖窗×1.75]
             r.compute_mask_us = cfg.decode_mask_us * cfg.compute_mask_mult;
             // Engram N-gram 查表天然具有高 Zipf 偏斜
             r.cache_key = sample_zipf_key(static_cast<uint64_t>(i + 5003), n_keys, cfg.zipf_alpha + 0.12, cdf_decode);

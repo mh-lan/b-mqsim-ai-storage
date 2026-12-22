@@ -14,6 +14,7 @@ public:
         req.wire_bytes = req.orig_bytes;
         req.disk_bytes = req.orig_bytes;
 
+        // [METHOD:cachegen_sigcomm24 | L1+L2 | GPU分布感知熵压缩(0.28x) + VOQ队列拥塞切档(0.22x)]
         if (cfg_.enable_cachegen) {
             bool congested = (net_queue_us > cfg_.cachegen_congestion_us);
             double ratio = congested ? cfg_.cachegen_high_ratio : cfg_.cachegen_ratio;
@@ -31,6 +32,7 @@ public:
             gpu_codec_orig_bytes_ += req.orig_bytes;
             total_disk_out_bytes_ += comp;
             total_orig_bytes_ += req.orig_bytes;
+        // [METHOD:hacsd_dietgpu | L1+L5 | DietGPU端侧无损网传(0.65x) + CSD盘内ASIC硬件压缩(0.38x)]
         } else if (cfg_.enable_csd_compress) {
             double svc_us = static_cast<double>(req.orig_bytes) / (cfg_.csd_gbps * 1000.0);
             double begin = std::max(start_us, csd_codec_free_us_);
@@ -127,6 +129,7 @@ public:
         if (req.op != OpType::WRITE) return false;
         uint64_t bucket = (req.id * 11400714819323198485ULL >> 32) % 1000ULL;
 
+        // [METHOD:aiturbo_fast26 | L1 | AI语义分组主机写缓冲合并(本地吸收25%冗余写)]
         if (cfg_.enable_grouped_io &&
             bucket < static_cast<uint64_t>(cfg_.grouped_write_reduce * 1000.0)) {
             req.coalesced_skip = true;
@@ -135,6 +138,7 @@ public:
             return true;
         }
 
+        // [METHOD:kangaroo_sibyl | L5 | 闪存一次访问写准入过滤(屏蔽20%低复用写入)]
         if (cfg_.enable_flash_admit_filter &&
             bucket < static_cast<uint64_t>(cfg_.flash_write_filter_ratio * 1000.0)) {
             req.coalesced_skip = true;
@@ -144,6 +148,9 @@ public:
             return true;
         }
 
+        // [METHOD:mooncake_fast25 | L3 | 热内存池吸收25%短期写缓冲]
+        // [METHOD:colloid_sosp24 | L3 | 轻量热层吸收18%短期写]
+        // [METHOD:shade_pecan | L3 | 语义热层吸收18%短期写]
         if (cfg_.enable_mooncake_pool &&
             bucket < static_cast<uint64_t>(cfg_.dram_write_absorb_ratio * 1000.0)) {
             req.hit_dram_pool = true;

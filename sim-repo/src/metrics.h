@@ -88,11 +88,16 @@ inline Metrics5D compute_metrics(
     // 3. 稳态 WAF 修正：基于可配置基线 baseline_waf（默认 1.85），叠加 ZNS / 合并 / 均衡 / SILK / Kangaroo 效果
     double eff_waf = std::max(cfg.baseline_waf, measured_waf);
     if (cfg.enable_zns) {
+        // [METHOD:zns_ssd_atc21 | L6 | ZNS顺序分区稳态WAF压降至1.05]
         eff_waf = 1.05;
     } else {
+        // [METHOD:aiturbo_fast26 | L6 | 语义大块写合并降稳态WAF×0.85]
         if (cfg.enable_grouped_io) eff_waf *= 0.85;
+        // [METHOD:rackblox_sosp23 | L6 | 跨盘全局磨损均衡降稳态WAF×0.90]
         if (cfg.enable_least_busy_ssd) eff_waf *= 0.90;
+        // [METHOD:silk_atc19 | L6 | 低负载间隙批量整理降稳态WAF×0.88]
         if (cfg.enable_silk_opportunistic) eff_waf *= 0.88;
+        // [METHOD:kangaroo_sibyl | L6 | 闪存写准入过滤降稳态WAF×0.82]
         if (cfg.enable_flash_admit_filter) eff_waf *= 0.82;
         eff_waf *= cfg.extra_waf_mult;
         eff_waf = std::max(1.15, eff_waf);
@@ -117,7 +122,17 @@ inline Metrics5D compute_metrics(
     }
 
     // 5. 全链路功耗 (Watts)：物理硬件静态功耗（不再人为缩放已安装的 DRAM 功耗）+ 事件动态能耗
-    double bam_power_delta = cfg.enable_bam_direct ? -6.0 : 0.0; // BaM 省去主机 CPU 轮询协议栈功耗
+    // [METHOD:bam_asplos23 | L6 | 省去主机CPU轮询协议栈功耗(-6W)]
+    double bam_power_delta = cfg.enable_bam_direct ? -6.0 : 0.0;
+    // [METHOD:mooncake_fast25 | L6 | 计入512GB DRAM静态功耗(+140W)与4路UB端口功耗]
+    // [METHOD:colloid_sosp24 | L6 | 计入256GB轻量DRAM静态功耗(+65W)]
+    // [METHOD:shade_pecan | L6 | 计入256GB语义DRAM静态功耗(+65W)]
+    // [METHOD:cachegen_sigcomm24 | L6 | 计入GPU编解码静态(+18W)与90pJ/B动态能耗]
+    // [METHOD:hacsd_dietgpu | L6 | 计入CSD ASIC静态(+8W)与18pJ/B极低动态能耗]
+    // [METHOD:bytedance_pipeline | L6 | 计入32GB主机预取缓冲静态功耗(+12W)与成本(+5)]
+    // [METHOD:linnos_osdi20 | L6 | 计入轻量延迟预测器微功耗(+3W)与4+1校验空间(1.25x)]
+    // [METHOD:tassel_sigcomm24 | L6 | 计入网卡PRC整形微功耗(+2W)]
+    // [METHOD:homa_sigcomm18 | L6 | 计入4路UB端口与接收端限速功耗(+2W)]
     double static_w = (cfg.enable_multipath ? cfg.num_ub_paths * 10.0 : 15.0)
                     + (cfg.num_ssds * 12.0)
                     + (cfg.enable_mooncake_pool ? cfg.dram_static_power_w * cfg.cache_cap_scale : 0.0)
@@ -135,6 +150,13 @@ inline Metrics5D compute_metrics(
     m.power_watts = std::max(20.0, static_w + (dyn_j / sim_duration_s));
 
     // 6. 有效空间与介质成本指数（4 × 3.84 TB TLC 池基线 = 100）
+    // [METHOD:zns_ssd_atc21 | L6 | ZNS省去7%盘内OP空间税(op_factor=0.93)]
+    // [METHOD:tectonic_hacfs | L6 | 冷热双纠删码压缩空间成本(ec_cost_mult=0.84)]
+    // [METHOD:ioda_sosp21 | L6 | 4+1校验盘阵冗余空间成本(parity_cost_mult=1.25)]
+    // [METHOD:ttflash_fast17 | L6 | 4+1奇偶校验盘阵成本(1.25x)]
+    // [METHOD:mittos_sosp17 | L6 | 备用副本/校验空间成本(1.25x)]
+    // [METHOD:c3_prioritymeister | L6 | 多副本/校验空间成本(1.25x)]
+    // [METHOD:3fs_craq | L6 | 2副本链式复制空间成本翻倍(replica_count=2)]
     double op_factor = cfg.enable_zns ? 0.93 : 1.0;
     double redundancy_mult = std::max<double>(static_cast<double>(cfg.replica_count), cfg.parity_cost_mult);
     double ssd_cost  = 100.0 * effective_disk_ratio * redundancy_mult * op_factor * cfg.ec_cost_mult;

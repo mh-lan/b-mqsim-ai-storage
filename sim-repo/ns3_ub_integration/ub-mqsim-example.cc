@@ -51,6 +51,10 @@ public:
             OnDiskDone(sub_req_id, arr_ns, done_ns);
         });
 
+        // [METHOD:mooncake_fast25 | L2 | 开启原生ns-3-ub 4路TPG多路径条带(PER_PACKET_ALL_PATHS)]
+        // [METHOD:rackblox_sosp23 | L2 | 开启4路UB多路径条带与VL1/VL7仲裁]
+        // [METHOD:3fs_craq | L2 | 开启4路UB多路径条带]
+        // [METHOD:homa_sigcomm18 | L2 | 开启4路UB多路径配合短块SRPT]
         // 2. 下发原生 ns-3-ub 多路径策略
         if (cfg_.enable_multipath) {
             compute_app_->SetAttribute("EnableMultiPath", BooleanValue(true));
@@ -82,13 +86,18 @@ public:
         for (auto req : workload) {
             double dispatch_us = req.arrive_us;
 
-            // Tassel: 网卡级高精度微突发限速整形（平滑 8-GPU 同步并发尖峰）
+            // [METHOD:tassel_sigcomm24 | L1 | 网卡出口45us高精度微突发PRC限速整形]
             if (cfg_.nic_pacing_us > 0.0) {
                 dispatch_us = std::max(dispatch_us, nic_cursor_us);
                 nic_cursor_us = dispatch_us + cfg_.nic_pacing_us;
             }
 
-            // ReFlex / D2FQ / Homa / SILK / Tectonic / C3: 后台写令牌限速或低负载窗口错峰
+            // [METHOD:reflex_asplos17 | L1 | 后台2MiB写220us令牌限速错开8卡突发]
+            // [METHOD:d2fq_flin | L1 | 多流公平写限流(160us)防止后台写饿死前台读]
+            // [METHOD:tectonic_hacfs | L1 | 多租户后台写并发限流(180us)]
+            // [METHOD:c3_prioritymeister | L1 | PriorityMeister端到端后台写限流(150us)]
+            // [METHOD:homa_sigcomm18 | L1 | 接收端大块写信用限速(160us)]
+            // [METHOD:silk_atc19 | L1 | 低负载轮间间隙机会主义推迟后台刷盘与整理]
             double effective_write_pace = cfg_.write_pacing_us;
             if (cfg_.enable_homa_srpt && effective_write_pace < 160.0) effective_write_pace = 160.0;
             if (cfg_.enable_silk_opportunistic && effective_write_pace < 190.0) effective_write_pace = 190.0;
@@ -108,6 +117,7 @@ public:
         }
     }
 
+    // [METHOD:cachegen_sigcomm24 | L2 | 实时读取ns-3-ub交换机VOQ缓冲深度反馈给端侧切压缩档]
     double EstimateUbQueueUs() const {
         uint64_t switch_voq_bytes = 0;
         for (uint32_t n = 0; n < NodeList::GetNNodes(); ++n) {
@@ -129,11 +139,14 @@ public:
     }
 
     uint8_t ResolveUbPriority(const Request& req) const {
+        // [METHOD:homa_sigcomm18 | L2 | 接收端驱动SRPT: 256K/512K短块映射至最高优VL1, 2M写走VL7]
         if (cfg_.enable_homa_srpt) {
-            // Homa SRPT: 最小块 Decode Engram (256K) & Prefill KV (512K) 走高优 VL 1，大块 2M 写走 VL 7
             if (req.orig_bytes <= cfg_.kv_read_bytes && req.priority == 0) return 1;
             return 7;
         }
+        // [METHOD:reflex_asplos17 | L2 | 单路开启VL1/VL7优先级仲裁保护前台读]
+        // [METHOD:aiturbo_fast26 | L2 | 按语义分组自动将前台推理读送入VL1]
+        // [METHOD:colloid_sosp24 | L2 | 单路开启VL1/VL7高优保护前台读]
         if (cfg_.enable_priority && req.priority == 0) return 1;
         return 7;
     }
@@ -155,7 +168,7 @@ public:
             return ssd_inflight_bytes_[s] + 3ULL * ssd_inflight_write_bytes_[s];
         };
 
-        // 1. RackBlox: 写加权最闲动态选盘
+        // [METHOD:rackblox_sosp23 | L4 | 写加权在途负载(读+4x写)动态选最闲SSD替代静态取模]
         if (cfg_.enable_least_busy_ssd) {
             uint32_t best = primary;
             for (uint32_t s = 0; s < n; ++s) {
@@ -164,7 +177,7 @@ public:
             return best;
         }
 
-        // 2. C3 (NSDI'15): 平方队列深度 × 预测服务耗时自适应打分
+        // [METHOD:c3_prioritymeister | L4 | C3平方队列深度×预测耗时自适应副本打分选盘]
         if (cfg_.enable_c3_scoring && req.op == OpType::READ) {
             uint32_t best = primary;
             double best_score = 1e18;
@@ -180,7 +193,7 @@ public:
             return best;
         }
 
-        // 3. LinnOS (OSDI'20): 亚微秒神经网络预测单盘延迟，超 400 us 即切至预测最快盘
+        // [METHOD:linnos_osdi20 | L4 | 亚微秒轻量预测单盘排队>400us即快切至预测最快盘]
         if (cfg_.enable_linnos_predict && req.op == OpType::READ) {
             if (PredictSsdQueueUs(primary) > 400.0) {
                 uint32_t best = primary;
@@ -193,7 +206,7 @@ public:
             return primary;
         }
 
-        // 4. MittOS (SOSP'17): SLO 快速拒绝接口（预测超 850 us 立即 EAGAIN 切备用盘，+15 us 拒绝开销）
+        // [METHOD:mittos_sosp17 | L4 | 预测排队超850us SLO门限立即EAGAIN快速拒绝(+15us)切备盘]
         if (cfg_.enable_mittos_reject && req.op == OpType::READ) {
             if (PredictSsdQueueUs(primary) > 850.0) {
                 uint32_t best = primary;
@@ -209,7 +222,7 @@ public:
             return primary;
         }
 
-        // 5. DeepSeek 3FS (CRAQ): 2 副本最闲盘读
+        // [METHOD:3fs_craq | L4 | CRAQ多副本读请求选择双副本中最闲SSD读取]
         if (cfg_.replica_count > 1 && req.op == OpType::READ) {
             uint32_t alt = (primary + 1) % n;
             if (weighted_load(alt) < weighted_load(primary)) {
@@ -219,7 +232,7 @@ public:
             return primary;
         }
 
-        // 6. IODA (SOSP'21): 主盘存在在途写干扰时快切至最闲镜像盘
+        // [METHOD:ioda_sosp21 | L4 | 检测主盘存在在途写干扰时立即跨校验盘快切最闲盘]
         if (cfg_.enable_replica_failover && req.op == OpType::READ) {
             if (ssd_inflight_write_bytes_[primary] > 0) {
                 uint32_t best = primary;
@@ -252,7 +265,7 @@ public:
                 return;
             }
 
-            // TTFlash (FAST'17): 仅当前台高优读遭遇主盘重度写/GC阻塞(>3MB且备盘更闲)时，跨最闲校验盘并行重构读
+            // [METHOD:ttflash_fast17 | L4 | 高优读遇主盘重度写阻塞(>3MB且备盘更闲)时跨2空闲校验盘并行条带重构]
             uint32_t n = static_cast<uint32_t>(ssd_inflight_bytes_.size());
             uint32_t primary = inflight_[req.id].ssd_id % n;
             if (cfg_.enable_ttflash_reconstruct && req.priority == 0 &&
@@ -373,6 +386,7 @@ public:
             return;
         }
 
+        // [METHOD:3fs_craq | L5 | 写请求真实拆发至replica_count=2块不同MQSim SSD并等待双盘全部落盘]
         double dummy_rej = 0.0;
         uint32_t primary_ssd = SelectTargetSsd(it->second, dummy_rej);
         int reps = std::max(1, std::min(cfg_.replica_count, cfg_.num_ssds));

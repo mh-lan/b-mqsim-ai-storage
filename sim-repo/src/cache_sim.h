@@ -166,6 +166,9 @@ private:
         return false;
     }
 
+    // [METHOD:mooncake_fast25 | L3 | 512GB SIEVE热内存池替换算法]
+    // [METHOD:colloid_sosp24 | L3 | 256GB延迟感知动态准入(盘积压>4MB放宽)]
+    // [METHOD:kangaroo_sibyl | L3 | 128GB Ghost二次访问过滤准入(拦截一次冷读)]
     // 2. SIEVE (NSDI'24 libCacheSim), optionally extended with Colloid latency-aware or Kangaroo ghost admission
     bool AccessSIEVE(uint64_t key, uint64_t size_bytes, double importance,
                      double ssd_backlog_mb, bool colloid_mode, bool kangaroo_mode, bool record) {
@@ -306,6 +309,7 @@ private:
         return false;
     }
 
+    // [METHOD:shade_pecan | L3 | 256GB语义重要性加权缓存替换(保留高价值KV/Engram)]
     // 4. SHADE (FAST'23): Semantic importance-weighted eviction (retains high-value KV prefixes & Engram entries)
     bool AccessSHADE(uint64_t key, uint64_t size_bytes, double importance, bool record) {
         auto it = shade_map_.find(key);
